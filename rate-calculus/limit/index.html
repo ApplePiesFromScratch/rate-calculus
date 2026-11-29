@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate calculus limit test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a proving-ground report: findings first, every figure run on the page in front of the reader.
+   IDEA: a test bench sheet, where each machine runs live with its books beside it and a planted fault next to every check.
+   PICTURE: the heated flow box running on the deep green ground of the first screen, books lit beside it.
+   COLOUR and TYPE: transit green #00463c, white, lime-white #e6f5c8; blue for exact, orange for the float twin; coral for trouble. Inter Tight + Inter.
+   LAYOUT: finding and figure row across the top over the live box; then one band per machine: claim, controls, picture, ledger. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1714);--ink:light-dark(#10201c,#e8f1ec);--mute:light-dark(#4d5f59,#a5b8b0);--rule:light-dark(#d9e3df,#25362f);--card:light-dark(#f3f7f5,#13221d);
+--g:#00463c;--lime:#e6f5c8;--ex:light-dark(#2f6fd6,#5b8ff0);--fl:light-dark(#e0602f,#e8703c);--bad:#ff6f59;--ok:light-dark(#0b7a5c,#5fd3a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .5em}
+h1{font-size:clamp(30px,4.4vw,50px)}h2{font-size:clamp(24px,3vw,34px)}h3{font-size:18px;margin-top:1.2em}
+p{max-width:70ch;margin:.4em 0 .9em}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}.in{max-width:1240px;margin:0 auto}
+.hero{background:var(--g);color:#fff}.hero p{color:#d6e8de}.hero .lead{font-size:17px}
+.heroGrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(18px,3vw,40px);align-items:start}
+.figrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;border-top:1px solid #2f6d61;margin-top:26px}
+.figrow div{padding:12px 14px 4px 0;border-bottom:1px solid #2f6d61}.figrow b{display:block;font:700 clamp(22px,2.6vw,30px)/1.1 "Inter Tight",sans-serif;color:var(--lime)}
+.figrow span{font-size:13.5px;color:#cfe3d8}
+.fig{position:relative;min-height:300px;border-radius:6px;overflow:hidden;background:#002f28}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;object-fit:contain}
+.fig.light{background:var(--card)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0}
+button,select,input{font:500 16px Inter,sans-serif;min-height:44px;border-radius:6px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:0 14px}
+.hero button,.hero select{background:#0d5a4d;color:#fff;border-color:#2f7d6f}
+button{cursor:pointer;font-weight:600}button.go{background:var(--ex);border-color:var(--ex);color:#fff}
+.hero button.go{background:var(--lime);color:var(--g);border-color:var(--lime)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--ex);outline-offset:2px}
+label{font-size:14px;display:inline-flex;gap:8px;align-items:center}input[type=checkbox]{min-height:22px;width:22px}
+.ledger{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:10px 0}
+.ledger div{background:var(--card);border-radius:6px;padding:10px 12px;font-size:14px}.hero .ledger div{background:#0a3a32}
+.ledger b{display:block;font:700 20px/1.2 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
+.y::before{content:"✓ ";color:var(--ok)}.hero .y::before{color:#8fe3bd}.n::before{content:"✗ ";color:var(--bad)}.n{color:var(--bad)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,2.5vw,32px);align-items:start}
+.cap{font-size:13.5px;color:var(--mute);margin:6px 0 0}.hero .cap{color:#b9d4c8}
+.bars{display:grid;gap:7px;margin:10px 0}.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:16px;border-radius:0 4px 4px 0;background:var(--ex);min-width:2px}.bar i.f{background:var(--fl)}.bar i.b{background:var(--bad)}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;color:var(--mute)}.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}.r{text-align:right!important}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}th{font-weight:600}
+td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:14px}
+.digits{font:14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;background:var(--card);padding:10px 12px;border-radius:6px}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--rule);white-space:nowrap;background:var(--bg)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:8px 10px;border-radius:6px}nav.scroll a:hover{background:var(--card)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+html{scroll-padding-top:72px}
+.alt{background:var(--card)}.alt .ledger div,.alt .digits{background:var(--bg)}
+@media(max-width:760px){.heroGrid,.two{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:6.5em minmax(0,1fr) 6.5em}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band hero" id="top"><div class="in heroGrid">
+ <div>
+  <h1>Seven exact machines, pushed until they gave: the books held in every run</h1>
+  <p class="lead">Every figure on this page is run here, in your browser, by whole-number ports of the rate-calculus library. Where a machine stopped, the cause was the size of a number or the cost of a method, never a book that failed to balance. The design method was evolved three times, and version 4, the third evolution, designed the same picture 194 times faster than version 1.</p>
+  <div class="ledger" id="deskLedger"><div>Desk = page<b id="deskN">checking…</b><span class="cap">fingerprints from the Python library, matched by this page</span></div></div>
+ </div>
+ <div>
+  <div class="fig" style="min-height:330px"><canvas id="heroC" aria-label="Warmth in the heated flow box"></canvas></div>
+  <div class="ledger" id="heroBooks"></div>
+  <p class="cap">The flow box, heated from the floor at 30,000 per latch. Bright cells hold more warmth than the box's own average. Stuff, warmth and both rates are booked exactly at every latch, with no Navier–Stokes equation anywhere in it.</p>
+ </div>
+</div>
+<div class="in figrow" id="figrow"></div>
+</header>
+<nav class="scroll" aria-label="Sections"><a href="#flow">Flow box</a><a href="#membrane">Run back</a><a href="#turn">Turning</a><a href="#flux">Pattern flux</a><a href="#precision">Precision</a><a href="#carry">Carry</a><a href="#design">Alphabet design</a><a href="#limits">Limits found</a><a href="#notrun">Run and not run</a></nav>
+
+<section class="band" id="flow"><div class="in">
+ <h2>The flow box keeps exact books until its numbers grow past 2<sup>53</sup>, then it refuses</h2>
+ <p>Every trade at a face (push, drag, exchange, move) is one take and one give, so stuff, warmth and rate are booked exactly. A donor never hands over more than an eighth of its stuff, so no place ever empties, and heating it a million times harder did not change that. What does stop it is the size of a number: the page's whole numbers are exact only below 2<sup>53</sup>, and when lift's product would pass that, the box stops and says so rather than rounding without telling you.</p>
+ <div class="ctl">
+  <select id="fSize" aria-label="Box size"><option value="32x20">32 × 20 (1,228 trades a latch)</option><option value="64x40" selected>64 × 40 (5,016 trades a latch)</option><option value="128x80">128 × 80 (20,272 trades a latch)</option></select>
+  <select id="fHeat" aria-label="Heater power"><option value="3000">heater 3,000</option><option value="30000" selected>heater 30,000</option><option value="30000000">heater 3 × 10⁷</option><option value="10000000000">heater 10¹⁰</option><option value="100000000000">heater 10¹¹ (past the ceiling)</option></select>
+  <label><input type="checkbox" id="fPlant"> plant: halve warmth by setting it</label>
+  <button class="go" id="fRun">Run</button><button id="fReset">Reset</button>
+ </div>
+ <div class="two">
+  <div class="fig light"><canvas id="flowC" aria-label="Flow box warmth"></canvas></div>
+  <div><div class="ledger" id="flowBooks"></div><p class="cap" id="flowNote"></p></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="membrane"><div class="in">
+ <h2>Run back comes home to every cell; the same steps in floating point come home to none</h2>
+ <p>The membrane steps by <code>next = 2·now − before + push(now)</code>, where push is the whole-number mouth of the neighbours' pull. Read backwards, the same rule gives <code>before = 2·now − next + push(now)</code>, so any run can be undone exactly. The float twin does the same arithmetic with a fraction in place of the mouth.</p>
+ <div class="ctl">
+  <select id="mG" aria-label="Membrane size"><option value="32">32 × 32</option><option value="64" selected>64 × 64</option><option value="128">128 × 128</option></select>
+  <select id="mN" aria-label="Steps"><option value="500">500 steps out, 500 back</option><option value="2000" selected>2,000 out, 2,000 back</option><option value="10000">10,000 out, 10,000 back</option></select>
+  <button class="go" id="mRun">Run out and back</button>
+ </div>
+ <div class="two">
+  <div><div class="fig light"><canvas id="memC" aria-label="Membrane displacement"></canvas></div><p class="cap" id="memCap">Displacement at the far point of the run: blue up, orange down.</p></div>
+  <div><div class="ledger" id="memLedger"></div><div class="bars" id="memBars"></div><div class="key"><span style="--c:var(--ex)">exact, whole numbers</span><span style="--c:var(--fl)">float twin</span></div></div>
+ </div>
+</div></section>
+
+<section class="band" id="turn"><div class="in">
+ <h2>Three shears turn a picture with no two points landing together; rounding the turn loses up to 860</h2>
+ <p>A heading P/Q gives the turn as c = (Q² − P²)/(P² + Q²) and s = 2PQ/(P² + Q²). Rounding the turned point makes points collide and leaves holes. Three shears (x − mouth(yP/Q), then y + mouth(xs), then x − mouth(yP/Q) again) are each undone by their own opposite, so the turn can always be read back.</p>
+ <div class="ctl">
+  <select id="tH" aria-label="Heading"></select>
+  <button class="go" id="tRun">Turn 360 times and back</button>
+ </div>
+ <div class="two">
+  <div><div class="fig light"><canvas id="turnC" aria-label="Turned grid"></canvas></div><p class="cap">The 61 × 61 grid turned once. Left: three shears. Right: rounded, with collisions in coral.</p></div>
+  <div><div class="ledger" id="turnLedger"></div><h3>Collisions on 61 × 61, every heading with Q ≤ 8</h3><div class="bars" id="turnBars"></div><div class="key"><span style="--c:var(--bad)">rounded collisions</span><span style="--c:var(--ex)">three shears: 0 at every heading</span></div></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="flux"><div class="in">
+ <h2>The pattern flux serves up to 512 patterns with the front never moving back</h2>
+ <p>Each latch serves the pattern whose due is least, ties going to the lighter load. Its due then moves on by (C + L + D)/C, where D is the drag from cells it shares. Past THETA it reconfigures and keeps KAPPA/16 of its load. The books read field + ΣL = G₀ − drained at every latch. Dues only grow, so their ceiling is 2<sup>53</sup>. The evolved rebase takes the front off every due after each latch: the order is unchanged and the dues stay small.</p>
+ <div class="ctl">
+  <select id="xN" aria-label="Patterns"><option value="4">4 patterns (the guide's run)</option><option value="64" selected>64 patterns</option><option value="512">512 patterns (a few seconds)</option></select>
+  <select id="xL" aria-label="Latches"><option value="20000">20,000 latches</option><option value="200000" selected>200,000 latches</option></select>
+  <button class="go" id="xRun">Run plain and rebased</button>
+ </div>
+ <div class="two">
+  <div><div class="fig light" style="min-height:240px"><canvas id="fluxC" aria-label="Served count per pattern"></canvas></div><p class="cap">Served per pattern, in pattern order. Field drained to 4 at the halfway latch.</p></div>
+  <div><div class="ledger" id="fluxLedger"></div></div>
+ </div>
+</div></section>
+
+<section class="band" id="precision"><div class="in">
+ <h2>Precision on demand: √2 doubles its digits each step, and the gap to √2 is known exactly</h2>
+ <p>The averaging rule x → (x + 2/x)/2, run on p/q in whole numbers, keeps p² − 2q² = 1 at every step. That makes the gap to √2 exactly 1/(q(p + q√2)), so the number of correct digits can be read from q without knowing √2. A float holds 16 digits and goes no further. For e, stage n sums 1/k! for k ≤ n as a single fraction, with the tail below 1/(n!·n).</p>
+ <div class="ctl"><label>√2 steps <input id="pS" type="range" min="1" max="17" value="12" style="width:180px"></label><label>e stage <input id="pE" type="range" min="5" max="400" value="60" style="width:180px"></label></div>
+ <div class="ledger" id="precLedger"></div>
+ <div class="digits" id="precDigits"></div>
+</div></section>
+
+<section class="band alt" id="carry"><div class="in">
+ <h2>The carry books d·count + carry = n·ticks at every tick; a float accumulator misfires</h2>
+ <p>To step n/d of a pulse each tick, the carry adds n and sends a pulse each time it can take d away. The float twin adds n/d and sends whatever its floor has gained. Both are counted against the exact pulse count at every tick.</p>
+ <div class="ctl">
+  <select id="cR" aria-label="Rate"><option value="7/3">7/3 a tick</option><option value="1/10" selected>1/10 a tick</option><option value="3/7">3/7 a tick</option><option value="1/3">1/3 a tick</option></select>
+  <select id="cT" aria-label="Ticks"><option value="100000">100,000 ticks</option><option value="1000000" selected>1,000,000 ticks</option><option value="10000000">10,000,000 ticks</option></select>
+  <button class="go" id="cRun">Run</button>
+ </div>
+ <div class="ledger" id="carryLedger"></div><div class="bars" id="carryBars"></div><div class="key"><span style="--c:var(--ex)">carry: ticks off the books</span><span style="--c:var(--fl)">float: ticks with the wrong pulse count</span></div>
+</div></section>
+
+<section class="band" id="design"><div class="in">
+ <h2>Alphabet design hit a cost wall at 160 × 80; three evolutions moved it past 480 × 240</h2>
+ <p>Design takes a target picture and finds letters and a mixing table so that each row is the previous row read by the table, with the colours of the letters reproducing the target. It refines a letter wherever one key leads to two different children, then squeezes letters together where no conflict follows. Version 1 rebuilds the whole table for every test. Version 2 tests each squeeze on the distinct entries only, with the same answer. Version 3 refines every conflicting letter in one pass and tests a squeeze only where the letter appears. Version 4 updates the table in place after each merge, with the same answer as version 3. Every version must reproduce the target in every cell, and the plant, which squeezes without testing, must fail.</p>
+ <div class="ctl">
+  <select id="dT" aria-label="Target"><option>XOR</option><option>DISC</option><option selected>RINGS</option></select>
+  <select id="dW" aria-label="Size"><option value="24">24 × 12</option><option value="48">48 × 24</option><option value="96" selected>96 × 48</option><option value="160">160 × 80</option><option value="240">240 × 120</option><option value="480">480 × 240</option></select>
+  <label><input type="checkbox" id="dPlant"> plant: squeeze without testing</label>
+  <button class="go" id="dRun">Design</button>
+ </div>
+ <div class="two">
+  <div><div class="fig light"><canvas id="desC" aria-label="Target and played picture"></canvas></div><p class="cap" id="desCap">Left: the target. Right: rows played by version 4's table, coloured by letter, with wrong cells in coral.</p></div>
+  <div><div class="ledger" id="desLedger"></div><h3>Clock change for each version on this device</h3><div class="bars" id="desBars"></div><p class="cap">Versions 1 and 2 are skipped above 96 wide, and version 3 above 240, because each would hold the page for tens of seconds. Desk runs of those sizes are in the table below.</p></div>
+ </div>
+</div></section>
+
+<section class="band alt" id="limits"><div class="in">
+ <h2>What gave, and what was evolved</h2>
+ <p>Desk runs in Node 22 on the workspace. Clock changes depend on the machine; work counts, letters and matches do not.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Machine</th><th>Pushed to</th><th>What gave</th><th>Evolved method</th><th>Result</th></tr></thead><tbody id="limitRows"></tbody></table></div>
+ <h3>Alphabet design, desk runs</h3>
+ <div class="scroll"><table><thead><tr><th>Target</th><th>Size</th><th class="r">v1</th><th class="r">v2</th><th class="r">v3</th><th class="r">v4</th><th class="r">Letters</th><th class="r">Match</th></tr></thead><tbody id="desRows"></tbody></table></div>
+</div></section>
+
+<section class="band" id="notrun"><div class="in">
+ <h2>Run and not run</h2>
+ <div class="two"><div><h3>Run</h3><ul id="ranList"></ul></div><div><h3>Not run</h3><ul id="notList"></ul></div></div>
+</div></section>
+
+<script id="eng">// engines.js: the framework's machines in exact whole-number JavaScript, step for step as the Python library runs them.
+// Integers stay below 2^53, where JavaScript numbers are exact; the precision rules use BigInt.
+const RC = (() => {
+  function floorDiv(n, d) { let q = Math.floor(n / d), r = n - q * d; if (r < 0) { q--; } else if (r >= d) { q++; } return q; }
+  function mouth(n, d) {            // nearest whole number, half to even, mirror-true
+    const neg = n < 0, m = neg ? -n : n; let q = floorDiv(m, d); const r = m - q * d;
+    if (2 * r > d || (2 * r === d && q % 2 === 1)) q++;
+    return neg ? -q : q;
+  }
+  function fnv(vals) { let h = 2166136261 >>> 0; const s = vals.join(","); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; }
+
+  // ---------------------------------------------------------------- the flow box (trades at faces; no Navier-Stokes)
+  class FlowBox {
+    constructor(W = 32, H = 20, o = {}) {
+      Object.assign(this, { W, H, N: W * H, KP: 6, KD: 2, KE: 1, KL: 24, KM: 1, VENT: 8, stuff: 1000 }, o);
+      const N = this.N;
+      this.s = new Float64Array(N).fill(this.stuff); this.mx = new Float64Array(N); this.my = new Float64Array(N); this.w = new Float64Array(N);
+      this.ds = new Float64Array(N); this.dmx = new Float64Array(N); this.dmy = new Float64Array(N); this.dw = new Float64Array(N);
+      this.s0 = N * this.stuff; this.fed = 0; this.vented = 0; this.wallsX = 0; this.wallsY = 0; this.groundY = 0; this.latches = 0;
+      this.heater = null; this.plant = null; this.work = 0;
+    }
+    i(x, y) { return y * this.W + x; }
+    puff(x, y, amount, r = 2) {
+      for (let yy = Math.max(0, y - r); yy < Math.min(this.H, y + r + 1); yy++)
+        for (let xx = Math.max(0, x - r); xx < Math.min(this.W, x + r + 1); xx++) { this.w[this.i(xx, yy)] += amount; this.fed += amount; }
+    }
+    face(a, b, axis) {
+      const { s, mx, my, w, ds, dmx, dmy, dw } = this;
+      const t = mouth((s[a] + s[b]) * this.KP, 32);
+      if (axis === 0) { dmx[a] -= t; dmx[b] += t; } else { dmy[a] -= t; dmy[b] += t; }
+      const along = axis === 0 ? mx : my, across = axis === 0 ? my : mx, da = axis === 0 ? dmx : dmy, dc = axis === 0 ? dmy : dmx;
+      const t1 = mouth((along[a] - along[b]) * this.KD, 16), t2 = mouth((across[a] - across[b]) * this.KD, 32);
+      da[a] -= t1; da[b] += t1; dc[a] -= t2; dc[b] += t2;
+      const mf = axis === 0 ? mx[a] + mx[b] : my[a] + my[b];
+      let f = mouth((s[a] - s[b]) * this.KE, 16) + mouth(mf * this.KM, 8);
+      if (f !== 0) {
+        const d = f > 0 ? a : b, r = f > 0 ? b : a;
+        f = Math.min(Math.abs(f), floorDiv(s[d], 8));
+        if (f > 0) {
+          const cx = mouth(mx[d] * f, s[d]), cy = mouth(my[d] * f, s[d]), cw = mouth(w[d] * f, s[d]);
+          ds[d] -= f; ds[r] += f; dmx[d] -= cx; dmx[r] += cx; dmy[d] -= cy; dmy[r] += cy; dw[d] -= cw; dw[r] += cw;
+        }
+      }
+    }
+    latch() {
+      const { W, H, N, s, mx, my, w, ds, dmx, dmy, dw } = this;
+      ds.fill(0); dmx.fill(0); dmy.fill(0); dw.fill(0);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W - 1; x++) this.face(y * W + x, y * W + x + 1, 0);
+      for (let y = 0; y < H - 1; y++) for (let x = 0; x < W; x++) this.face(y * W + x, (y + 1) * W + x, 1);
+      let tot = 0, wmax = 0; for (let c = 0; c < N; c++) { tot += w[c]; if (Math.abs(w[c]) > wmax) wmax = Math.abs(w[c]); }
+      if ((wmax * N + Math.abs(tot)) * this.KL >= Number.MAX_SAFE_INTEGER) { this.overflow = this.overflow ?? this.latches; throw new Error("RC_OVERFLOW at latch " + this.latches); }
+      for (let c = 0; c < N; c++) { const l = mouth((w[c] * N - tot) * this.KL, N * 4096); dmy[c] -= l; this.groundY -= l; }
+      for (let y = 0; y < H; y++) for (const x of [0, W - 1]) {
+        const c = y * W + x, p = mouth(s[c] * this.KP, 16) * (x === 0 ? 1 : -1); dmx[c] += p; this.wallsX += p;
+        if ((x === 0 && mx[c] < 0) || (x === W - 1 && mx[c] > 0)) { dmx[c] -= 2 * mx[c]; this.wallsX -= 2 * mx[c]; }
+      }
+      for (let x = 0; x < W; x++) for (const y of [0, H - 1]) {
+        const c = y * W + x, p = mouth(s[c] * this.KP, 16) * (y === 0 ? 1 : -1); dmy[c] += p; this.wallsY += p;
+        if ((y === 0 && my[c] < 0) || (y === H - 1 && my[c] > 0)) { dmy[c] -= 2 * my[c]; this.wallsY -= 2 * my[c]; }
+      }
+      if (this.heater) { const c = (H - 1) * W + this.heater[0]; dw[c] += this.heater[1]; this.fed += this.heater[1]; }
+      for (let x = 0; x < W; x++) { const v = floorDiv(w[x], this.VENT); dw[x] -= v; this.vented += v; }
+      for (let c = 0; c < N; c++) { s[c] += ds[c]; mx[c] += dmx[c]; my[c] += dmy[c]; w[c] += dw[c]; }
+      if (this.plant === "assign") { const c = this.i(W >> 1, H >> 1); w[c] = floorDiv(w[c], 2); }
+      this.latches++; this.work += (W - 1) * H + W * (H - 1);
+    }
+    books() {
+      let S = 0, Wm = 0, X = 0, Y = 0; for (let c = 0; c < this.N; c++) { S += this.s[c]; Wm += this.w[c]; X += this.mx[c]; Y += this.my[c]; }
+      return { stuff: S === this.s0, warmth: Wm === this.fed - this.vented, momx: X === this.wallsX, momy: Y === this.wallsY + this.groundY };
+    }
+    inRange() { let lo = Infinity, wl = Infinity; for (let c = 0; c < this.N; c++) { if (this.s[c] < lo) lo = this.s[c]; if (this.w[c] < wl) wl = this.w[c]; } return lo > 0 && wl >= 0; }
+    warmRow() { let tot = 0; for (let c = 0; c < this.N; c++) tot += this.w[c]; let num = 0, den = 0;
+      for (let c = 0; c < this.N; c++) { const ex = this.w[c] * this.N - tot; if (ex > 0) { num += ex * Math.floor(c / this.W); den += ex; } } return den ? num / den : null; }
+    fingerprint() { return fnv([...this.s, ...this.mx, ...this.my, ...this.w]); }
+  }
+
+  // ---------------------------------------------------------------- the pattern flux (six clauses as rules)
+  class Flux {
+    constructor(field, THETA = 60, KAPPA = 4) { Object.assign(this, { field, G0: field, THETA, KAPPA, p: [], drained: 0, latches: 0, front: 0, frontBack: false, SCALE: 840 }); }
+    add(name, C, cells, take, vn, vd) { const q = { name, C, cells: new Set(cells), take, vn, vd, L: 0, due: 0, served: 0, refused: 0, reconfigs: 0, vented: 0 }; this.p.push(q); return q; }
+    drag(P) { let D = 0; for (const Q of this.p) if (Q !== P) { let sh = 0; for (const c of P.cells) if (Q.cells.has(c)) sh++; D += sh * Q.L; } return D; }
+    drain(a) { a = Math.min(a, this.field); this.field -= a; this.drained += a; }
+    latch() {
+      let P = this.p[0];
+      for (const q of this.p) if (q.due < P.due || (q.due === P.due && q.L < P.L)) P = q;   // order breaks the last tie (first wins)
+      const front = P.due; if (front < this.front) this.frontBack = true; this.front = front;
+      const D = this.drag(P);
+      if (this.field >= P.take) { this.field -= P.take; P.L += P.take; P.served++; } else P.refused++;
+      P.due += (P.C + P.L + D) * (this.SCALE / P.C);                  // exact: SCALE is a multiple of every C used
+      const v = Math.floor(P.L * P.vn / P.vd); P.L -= v; this.field += v; P.vented += v;
+      if (P.L > this.THETA) { const kept = Math.floor(P.L * this.KAPPA / 16); this.field += P.L - kept; P.L = kept; P.reconfigs++; P.due = front; }
+      this.latches++;
+    }
+    books() { let s = this.field; for (const q of this.p) s += q.L; return s === this.G0 - this.drained; }
+  }
+
+  // ---------------------------------------------------------------- turning with headings
+  function unit(P, Q) { return [Q * Q - P * P, 2 * P * Q, P * P + Q * Q]; }
+  function shears(x, y, P, Q) { const [, s, d] = unit(P, Q); x = x - mouth(y * P, Q); y = y + mouth(x * s, d); x = x - mouth(y * P, Q); return [x, y]; }
+  function unshears(x, y, P, Q) { const [, s, d] = unit(P, Q); x = x + mouth(y * P, Q); y = y - mouth(x * s, d); x = x + mouth(y * P, Q); return [x, y]; }
+  function rounded(x, y, P, Q) { const [c, s, d] = unit(P, Q); return [mouth(x * c - y * s, d), mouth(x * s + y * c, d)]; }
+
+  // ---------------------------------------------------------------- run back on a membrane (exact) and its float twin
+  class Membrane {
+    constructor(G, float = false) { this.G = G; this.float = float; this.b = new Float64Array(G * G); this.n = new Float64Array(G * G); this.p = new Float64Array(G * G); this.latches = 0; }
+    push(a) { const G = this.G, p = this.p;
+      for (let y = 0; y < G; y++) { const ym = ((y + G - 1) % G) * G, yp = ((y + 1) % G) * G, yr = y * G;
+        for (let x = 0; x < G; x++) { const l = a[ym + x] + a[yp + x] + a[yr + (x + G - 1) % G] + a[yr + (x + 1) % G] - 4 * a[yr + x]; p[yr + x] = this.float ? l / 8 : mouth(l, 8); } } }
+    forward() { this.push(this.n); const { b, n, p } = this; for (let i = 0; i < b.length; i++) { const nx = 2 * n[i] - b[i] + p[i]; b[i] = n[i]; n[i] = nx; } this.latches++; }
+    back() { this.push(this.b); const { b, n, p } = this; for (let i = 0; i < b.length; i++) { const pv = 2 * b[i] - n[i] + p[i]; n[i] = b[i]; b[i] = pv; } this.latches--; }
+  }
+
+  // ---------------------------------------------------------------- precision on demand (BigInt)
+  function sqrt2Step(p, q) { return [p * p + 2n * q * q, 2n * p * q]; }          // x -> (x + 2/x)/2 with x = p/q
+  function digits(p, q, n) { const s = (p * 10n ** BigInt(n) / q).toString(); return s[0] + "." + s.slice(1); }
+  function eStage(n) { let num = 0n, den = 1n, f = 1n;                            // sum 1/k! for k <= n, as one fraction over n!
+    for (let k = 1; k <= n; k++) f *= BigInt(k);
+    let t = f; num = 0n; for (let k = 0; k <= n; k++) { num += f / (k === 0 ? 1n : (() => { let g = 1n; for (let j = 2; j <= k; j++) g *= BigInt(j); return g; })()); }
+    return [num, f]; }
+
+  // ---------------------------------------------------------------- the carry and its float twin
+  function carryRun(n, d, ticks) { let acc = 0, count = 0, held = true; for (let t = 1; t <= ticks; t++) { acc += n; while (acc >= d) { acc -= d; count++; } held = held && d * count + acc === n * t && acc >= 0 && acc < d; } return { count, acc, held }; }
+  function floatRun(n, d, ticks) { let acc = 0, sent = 0, wrong = 0, ex = 0, ec = 0; for (let t = 0; t < ticks; t++) { acc += n / d; const out = Math.floor(acc) - sent; sent += out; ex += n; let e = 0; while (ex >= d) { ex -= d; e++; } if (e !== out) wrong++; } return { sent, wrong }; }
+
+  // ---------------------------------------------------------------- designing an alphabet (TSUZURI, as examples/13 runs it)
+  function design(T, W, H, opts = {}) {
+    const EDGE = -1, testCap = opts.testCap || Infinity;
+    let L = T.map(r => r.slice()); const colour = new Map([[0, 0], [1, 1]]); let nxt = 2, work = 0;
+    const key = (a, m, b) => a + "|" + m + "|" + b;
+    function build(L) { const table = new Map(); let conflict = null;
+      for (let r = 1; r < H; r++) for (let x = 0; x < W; x++) { work++;
+        const k = key(x ? L[r - 1][x - 1] : EDGE, L[r - 1][x], x < W - 1 ? L[r - 1][x + 1] : EDGE);
+        const e = table.get(k); if (e !== undefined) { if (e !== L[r][x] && !conflict) conflict = [r, x]; } else table.set(k, L[r][x]); }
+      return [table, conflict]; }
+    let conflicts0 = 0; { const t = new Map(); for (let r = 1; r < H; r++) for (let x = 0; x < W; x++) { const k = key(x ? T[r - 1][x - 1] : EDGE, T[r - 1][x], x < W - 1 ? T[r - 1][x + 1] : EDGE); const e = t.get(k); if (e !== undefined) { if (e !== T[r][x]) conflicts0++; } else t.set(k, T[r][x]); } }
+    let [table, conflict] = build(L);
+    while (conflict) { const [r, x] = conflict, m = L[r - 1][x], groups = new Map();
+      for (let rr = 0; rr < H - 1; rr++) for (let xx = 0; xx < W; xx++) if (L[rr][xx] === m) { const ch = L[rr + 1][xx]; if (!groups.has(ch)) groups.set(ch, []); groups.get(ch).push([rr, xx]); }
+      if (groups.size > 1) { const keys = [...groups.keys()].sort((a, b) => a - b); keys.slice(1).forEach(ch => { for (const [rr, xx] of groups.get(ch)) L[rr][xx] = nxt; colour.set(nxt, colour.get(m)); nxt++; }); }
+      else { L[r - 1][x] = nxt; colour.set(nxt, colour.get(m)); nxt++; }
+      [table, conflict] = build(L); }
+    const refined = new Set(L.flat()).size;
+    let letters = [...new Set(L.flat())].sort((a, b) => a - b), tests = 0;
+    for (const b of letters.slice().reverse()) { if (tests >= testCap) break;
+      for (const a of letters) { if (a >= b || colour.get(a) !== colour.get(b)) continue;
+        const flat = L.flat(); if (!flat.includes(b) || !flat.includes(a)) continue;
+        tests++; const trial = L.map(row => row.map(v => v === b ? a : v));
+        if (opts.plant || build(trial)[1] === null) { L = trial; break; } if (tests >= testCap) break; } }
+    [table] = build(L); const squeezed = new Set(L.flat()).size;
+    let row = L[0].slice(), match = 0; const rows = [row.slice()];
+    for (let x = 0; x < W; x++) if (colour.get(row[x]) === T[0][x]) match++;
+    for (let r = 1; r < H; r++) { const nw = []; for (let x = 0; x < W; x++) { const k = key(x ? row[x - 1] : EDGE, row[x], x < W - 1 ? row[x + 1] : EDGE); nw.push(table.has(k) ? table.get(k) : 0); }
+      row = nw; rows.push(row.slice()); for (let x = 0; x < W; x++) if (colour.get(row[x]) === T[r][x]) match++; }
+    return { conflicts0, refined, squeezed, entries: table.size, match, cells: W * H, rows, colour, tests, work };
+  }
+  function target(name, W, H) {
+    const T = []; for (let r = 0; r < H; r++) T.push(new Array(W).fill(0));
+    if (name === "XOR") { T[0][W >> 1] = 1; for (let r = 1; r < H; r++) for (let x = 0; x < W; x++) T[r][x] = (x ? T[r - 1][x - 1] : 0) ^ (x < W - 1 ? T[r - 1][x + 1] : 0); }
+    else if (name === "DISC") { const R = Math.floor(Math.min(W, 2 * H) * 10 / 24); for (let r = 0; r < H; r++) for (let x = 0; x < W; x++) T[r][x] = (2 * x - (W - 1)) ** 2 + (2 * r - (H - 1)) ** 2 <= R * R ? 1 : 0; }
+    else { const cx = W >> 1, cy = H >> 1, k = Math.max(1, Math.floor(12 * W * W / (24 * 24))); for (let r = 0; r < H; r++) for (let x = 0; x < W; x++) T[r][x] = Math.floor(((x - cx) ** 2 + (r - cy) ** 2) / k) % 2; }
+    return T;
+  }
+  function design2(T, W, H, opts = {}) {
+    const EDGE = -1; let L = T.map(r => r.slice()); const colour = new Map([[0, 0], [1, 1]]); let nxt = 2, work = 0;
+    // refinement: one scan finds the first conflict, as before, but keeps the key table between splits of other letters
+    function firstConflict(L) { const t = new Map(); for (let r = 1; r < H; r++) { const up = L[r - 1], row = L[r]; for (let x = 0; x < W; x++) { work++;
+      const k = ((x ? up[x - 1] : EDGE) * 4096 + up[x]) * 4096 + (x < W - 1 ? up[x + 1] : EDGE); const e = t.get(k);
+      if (e === undefined) t.set(k, row[x]); else if (e !== row[x]) return [r, x]; } } return null; }
+    let conflicts0 = 0; { const t = new Map(); for (let r = 1; r < H; r++) for (let x = 0; x < W; x++) { const k = ((x ? T[r - 1][x - 1] : EDGE) * 4096 + T[r - 1][x]) * 4096 + (x < W - 1 ? T[r - 1][x + 1] : EDGE); const e = t.get(k); if (e !== undefined) { if (e !== T[r][x]) conflicts0++; } else t.set(k, T[r][x]); } }
+    let conflict = firstConflict(L);
+    while (conflict) { const [r, x] = conflict, m = L[r - 1][x], groups = new Map();
+      for (let rr = 0; rr < H - 1; rr++) for (let xx = 0; xx < W; xx++) if (L[rr][xx] === m) { const ch = L[rr + 1][xx]; if (!groups.has(ch)) groups.set(ch, []); groups.get(ch).push([rr, xx]); }
+      if (groups.size > 1) { const keys = [...groups.keys()].sort((a, b) => a - b); keys.slice(1).forEach(ch => { for (const [rr, xx] of groups.get(ch)) L[rr][xx] = nxt; colour.set(nxt, colour.get(m)); nxt++; }); }
+      else { L[r - 1][x] = nxt; colour.set(nxt, colour.get(m)); nxt++; }
+      conflict = firstConflict(L); }
+    const refined = new Set(L.flat()).size;
+    // the distinct entries: every cell's (left, middle, right, child) once
+    const seen = new Set(), E = [];
+    for (let r = 1; r < H; r++) for (let x = 0; x < W; x++) { const q = [x ? L[r - 1][x - 1] : EDGE, L[r - 1][x], x < W - 1 ? L[r - 1][x + 1] : EDGE, L[r][x]]; const k = q.join(); if (!seen.has(k)) { seen.add(k); E.push(q); } }
+    const ren = new Map(); const look = v => { while (ren.has(v)) v = ren.get(v); return v; };
+    const present = new Set(L.flat()); let letters = [...present].sort((a, b) => a - b), tests = 0;
+    for (const b of letters.slice().reverse()) {
+      for (const a of letters) { if (a >= b || colour.get(a) !== colour.get(b)) continue;
+        if (!present.has(b) || !present.has(a)) continue;
+        tests++; const t = new Map(); let ok = true;
+        for (const [l, m, r, c] of E) { work++; const f = v => { v = look(v); return v === b ? a : v; };
+          const k = (f(l) * 4096 + f(m)) * 4096 + f(r), ch = f(c), e = t.get(k); if (e === undefined) t.set(k, ch); else if (e !== ch) { ok = false; break; } }
+        if (ok || opts.plant) { ren.set(b, a); present.delete(b); break; } } }
+    L = L.map(row => row.map(look));
+    const table = new Map(); for (let r = 1; r < H; r++) for (let x = 0; x < W; x++) table.set((x ? L[r - 1][x - 1] : EDGE) + "|" + L[r - 1][x] + "|" + (x < W - 1 ? L[r - 1][x + 1] : EDGE), L[r][x]);
+    const squeezed = new Set(L.flat()).size;
+    let row = L[0].slice(), match = 0; const rows = [row.slice()];
+    for (let x = 0; x < W; x++) if (colour.get(row[x]) === T[0][x]) match++;
+    for (let r = 1; r < H; r++) { const nw = []; for (let x = 0; x < W; x++) { const k = (x ? row[x - 1] : EDGE) + "|" + row[x] + "|" + (x < W - 1 ? row[x + 1] : EDGE); nw.push(table.has(k) ? table.get(k) : 0); }
+      row = nw; rows.push(row.slice()); for (let x = 0; x < W; x++) if (colour.get(row[x]) === T[r][x]) match++; }
+    return { conflicts0, refined, squeezed, entries: table.size, match, cells: W * H, rows, colour, tests, work, distinct: E.length };
+  }
+  function design3(T, W, H) {
+    const EDGE = -1, B = 1 << 15; let L = T.map(r => r.slice()); const colour = [0, 1]; let work = 0, passes = 0;
+    const K = (l, m, r) => (l + 1) * B * B + m * B + (r + 1);
+    // refinement in passes: one scan finds every middle letter whose key meets two children; each is split by child at once
+    for (;;) { const t = new Map(), bad = new Set();
+      for (let r = 1; r < H; r++) { const up = L[r - 1], row = L[r]; for (let x = 0; x < W; x++) { work++;
+        const k = K(x ? up[x - 1] : EDGE, up[x], x < W - 1 ? up[x + 1] : EDGE), e = t.get(k);
+        if (e === undefined) t.set(k, row[x]); else if (e !== row[x]) bad.add(up[x]); } }
+      if (!bad.size) break; passes++;
+      const fresh = new Map();
+      for (let rr = 0; rr < H - 1; rr++) for (let xx = 0; xx < W; xx++) { const m = L[rr][xx]; if (!bad.has(m)) continue; work++;
+        const k = m * B + L[rr + 1][xx]; let v = fresh.get(k);
+        if (v === undefined) { const first = [...fresh.keys()].some(q => Math.floor(q / B) === m); v = first ? colour.length : m; if (first) colour.push(colour[m]); fresh.set(k, v); }
+        L[rr][xx] = v; }
+    }
+    const refined = new Set(L.flat()).size;
+    // squeeze with an index: a merge b -> a can only collide where b appears, so only those entries are tested
+    const rep = new Map(); const look = v => { while (rep.has(v)) v = rep.get(v); return v; };
+    let E, table, byLetter;
+    const rebuild = () => { const seen = new Map(); E = []; table = new Map(); byLetter = new Map();
+      for (let r = 1; r < H; r++) for (let x = 0; x < W; x++) { const q = [x ? look(L[r - 1][x - 1]) : EDGE, look(L[r - 1][x]), x < W - 1 ? look(L[r - 1][x + 1]) : EDGE, look(L[r][x])];
+        const k = K(q[0], q[1], q[2]); if (seen.has(k)) continue; seen.set(k, 1); E.push(q); table.set(k, q[3]); work++;
+        for (const v of new Set(q)) { if (v < 0) continue; if (!byLetter.has(v)) byLetter.set(v, []); byLetter.get(v).push(q); } } };
+    rebuild(); let tests = 0; const letters = [...new Set(L.flat())].sort((a, b) => a - b);
+    for (const b of letters.slice().reverse()) { if (rep.has(b)) continue;
+      for (const a of letters) { if (a >= b || rep.has(a) || colour[a] !== colour[b]) continue; tests++;
+        const f = v => (v === b ? a : v), mine = new Map(); let ok = true;
+        for (const [l, m, r, c] of byLetter.get(b) || []) { work++; const k = K(f(l), f(m), f(r)), ch = f(c);
+          const own = mine.get(k); if (own !== undefined) { if (own !== ch) { ok = false; break; } continue; }
+          mine.set(k, ch); const old = table.get(k); if (old !== undefined && f(old) !== ch) { ok = false; break; } }
+        if (ok) { rep.set(b, a); rebuild(); break; } } }
+    L = L.map(row => row.map(look)); const squeezed = new Set(L.flat()).size;
+    let row = L[0].slice(), match = 0, missing = 0;
+    for (let x = 0; x < W; x++) if (colour[row[x]] === T[0][x]) match++;
+    for (let r = 1; r < H; r++) { const nw = new Array(W); for (let x = 0; x < W; x++) { const v = table.get(K(x ? row[x - 1] : EDGE, row[x], x < W - 1 ? row[x + 1] : EDGE)); if (v === undefined) missing++; nw[x] = v ?? 0; }
+      row = nw; for (let x = 0; x < W; x++) if (colour[row[x]] === T[r][x]) match++; }
+    return { refined, squeezed, entries: table.size, match, cells: W * H, tests, work, passes, missing, colour, L };
+  }
+  function design4(T, W, H, opts = {}) {
+    const EDGE = -1, B = 1 << 15; let L = T.map(r => r.slice()); const colour = [0, 1]; let work = 0, passes = 0;
+    const K = (l, m, r) => (l + 1) * B * B + m * B + (r + 1);
+    // refinement in passes: one scan finds every middle letter whose key meets two children; each is split by child at once
+    for (;;) { const t = new Map(), bad = new Set();
+      for (let r = 1; r < H; r++) { const up = L[r - 1], row = L[r]; for (let x = 0; x < W; x++) { work++;
+        const k = K(x ? up[x - 1] : EDGE, up[x], x < W - 1 ? up[x + 1] : EDGE), e = t.get(k);
+        if (e === undefined) t.set(k, row[x]); else if (e !== row[x]) bad.add(up[x]); } }
+      if (!bad.size) break; passes++;
+      const fresh = new Map();
+      for (let rr = 0; rr < H - 1; rr++) for (let xx = 0; xx < W; xx++) { const m = L[rr][xx]; if (!bad.has(m)) continue; work++;
+        const k = m * B + L[rr + 1][xx]; let v = fresh.get(k);
+        if (v === undefined) { const first = [...fresh.keys()].some(q => Math.floor(q / B) === m); v = first ? colour.length : m; if (first) colour.push(colour[m]); fresh.set(k, v); }
+        L[rr][xx] = v; }
+    }
+    const refined = new Set(L.flat()).size;
+    // squeeze with an index: a merge b -> a can only collide where b appears, so only those entries are tested
+    const rep = new Map(); const look = v => { while (rep.has(v)) v = rep.get(v); return v; };
+    let E, table, byLetter;
+    const rebuild = () => { const seen = new Map(); E = []; table = new Map(); byLetter = new Map();
+      for (let r = 1; r < H; r++) for (let x = 0; x < W; x++) { const q = [x ? look(L[r - 1][x - 1]) : EDGE, look(L[r - 1][x]), x < W - 1 ? look(L[r - 1][x + 1]) : EDGE, look(L[r][x])];
+        const k = K(q[0], q[1], q[2]); if (seen.has(k)) continue; seen.set(k, 1); E.push(q); table.set(k, q[3]); work++;
+        for (const v of new Set(q)) { if (v < 0) continue; if (!byLetter.has(v)) byLetter.set(v, []); byLetter.get(v).push(q); } } };
+    // the merge updates the table in place: only entries holding b are renamed; an entry that lands on a key already held is dropped
+    const merge = (b, a) => { const list = (byLetter.get(b) || []).filter(q => !q.dead), f = v => (v === b ? a : v);
+      for (const q of list) table.delete(K(q[0], q[1], q[2]));
+      const keep = byLetter.get(a) || []; byLetter.set(a, keep); byLetter.delete(b);
+      for (const q of list) { work++; for (let i = 0; i < 4; i++) q[i] = f(q[i]); const k = K(q[0], q[1], q[2]);
+        if (table.has(k)) { q.dead = true; continue; } table.set(k, q[3]); keep.push(q); } };
+    rebuild(); let tests = 0; const letters = [...new Set(L.flat())].sort((a, b) => a - b);
+    for (const b of letters.slice().reverse()) { if (rep.has(b)) continue;
+      for (const a of letters) { if (a >= b || rep.has(a) || colour[a] !== colour[b]) continue; tests++;
+        const f = v => (v === b ? a : v), mine = new Map(); let ok = true;
+        for (const q of byLetter.get(b) || []) { if (q.dead) continue; const [l, m, r, c] = q; work++; const k = K(f(l), f(m), f(r)), ch = f(c);
+          const own = mine.get(k); if (own !== undefined) { if (own !== ch) { ok = false; break; } continue; }
+          mine.set(k, ch); const old = table.get(k); if (old !== undefined && f(old) !== ch) { ok = false; break; } }
+        if (ok || opts.plant) { rep.set(b, a); merge(b, a); break; } } }
+    L = L.map(row => row.map(look)); const squeezed = new Set(L.flat()).size;
+    let row = L[0].slice(), match = 0, missing = 0;
+    for (let x = 0; x < W; x++) if (colour[row[x]] === T[0][x]) match++;
+    for (let r = 1; r < H; r++) { const nw = new Array(W); for (let x = 0; x < W; x++) { const v = table.get(K(x ? row[x - 1] : EDGE, row[x], x < W - 1 ? row[x + 1] : EDGE)); if (v === undefined) missing++; nw[x] = v ?? 0; }
+      row = nw; for (let x = 0; x < W; x++) if (colour[row[x]] === T[r][x]) match++; }
+    return { refined, squeezed, entries: table.size, match, cells: W * H, tests, work, passes, missing, colour, L };
+  }
+  function play(r, W, H) {            // replay a version 3 or 4 design: rows by its own table, as target colours
+    const EDGE = -1, col = r.colour, tab = new Map(), k = (l, m, q) => l + "|" + m + "|" + q;
+    for (let y = 1; y < H; y++) for (let x = 0; x < W; x++) tab.set(k(x ? r.L[y - 1][x - 1] : EDGE, r.L[y - 1][x], x < W - 1 ? r.L[y - 1][x + 1] : EDGE), r.L[y][x]);
+    let row = r.L[0].slice(); const out = [row.map(c => col[c])];
+    for (let y = 1; y < H; y++) { row = row.map((c, x) => tab.get(k(x ? row[x - 1] : EDGE, c, x < W - 1 ? row[x + 1] : EDGE)) ?? 0); out.push(row.map(c => col[c])); }
+    return out;
+  }
+  return { play, design4, design3, design2, floorDiv, mouth, fnv, FlowBox, Flux, unit, shears, unshears, rounded, Membrane, sqrt2Step, digits, eStage, carryRun, floatRun, design, target };
+})();
+if (typeof module !== "undefined") module.exports = RC;
+</script>
+<script>{
+const DESK = {"flow": {"hash": 3645377109, "warm_row": "60441115/20255334", "fed": 100000, "vented": 9166}, "flux": {"rows": [["simple", 932, 213, 0, 2], ["venting", 135, 84, 0, 3], ["heavy", 163, 84, 9, 57], ["lonely", 319, 70, 0, 14]], "field": 1}, "turn": {"rounded_1_4": 860, "shears_1_4": 0, "hash_1_4": 1896232579}, "membrane": {"hash_after_1000": 1225827649, "home": 2048}, "sqrt2": {"p": "1572584048032918633353217", "q": "1111984844349868137938112"}, "e20": {"value": "6613313319248080001/2432902008176640000", "bound": "1/48768626618449920000"}, "carry": {"count": 233333, "acc": 1}};
+const $ = id => document.getElementById(id), fmt = n => typeof n === "number" ? n.toLocaleString("en") : String(n);
+const probe = document.createElement("i"); probe.style.display = "none"; document.body.appendChild(probe);
+const css = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const led = (el, items) => { el.innerHTML = items.map(([k, v, ok, note]) => `<div><span class="${ok === true ? "y" : ok === false ? "n" : ""}">${esc(k)}</span><b>${esc(v)}</b>${note ? `<span class="cap">${esc(note)}</span>` : ""}</div>`).join(""); };
+const bars = (el, rows, max) => { el.innerHTML = rows.map(([lab, v, cls, txt]) => `<div class="bar"><span>${esc(lab)}</span><span><i class="${cls || ""}" style="width:${max ? Math.max(0.4, 100 * v / max) : 0}%"></i></span><em>${esc(txt ?? fmt(v))}</em></div>`).join(""); };
+const fit = c => { const r = c.getBoundingClientRect(); return [Math.max(1, r.width), Math.max(1, r.height)]; };
+const now = () => performance.now();
+
+/* figure row */
+$("figrow").innerHTML = [["0", "book failures across every exact run"], ["16,384 / 16,384", "membrane cells home after 2,000 steps out and back; the float twin brings back 0"], ["0 vs 860", "collisions: three shears against rounding, heading 1/4"], ["0 vs 123,362", "carry ticks off the books against float misfires, 10⁶ ticks at 1/10"], ["50.5 s → 0.26 s", "alphabet design, RINGS 160 × 80, version 1 against version 4, same full match"]].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+
+/* warmth painter for a flow box */
+function paintFlow(c, b, dark) {
+  const [w, h] = fit(c), dpr = Math.min(2, devicePixelRatio || 1); c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext("2d"), cw = c.width / b.W, ch = c.height / b.H; let tot = 0, hi = 1;
+  for (let i = 0; i < b.N; i++) tot += b.w[i]; const avg = tot / b.N;
+  for (let i = 0; i < b.N; i++) hi = Math.max(hi, b.w[i] - avg);
+  for (let y = 0; y < b.H; y++) for (let x = 0; x < b.W; x++) {
+    const e = Math.max(0, (b.w[y * b.W + x] - avg) / hi), t = Math.sqrt(e);
+    const r = dark ? 0 + t * 230 : 238 - t * 238, gg = dark ? 47 + t * 198 : 244 - t * 174, bl = dark ? 40 + t * 160 : 240 - t * 180;
+    g.fillStyle = `rgb(${r | 0},${gg | 0},${bl | 0})`; g.fillRect(Math.floor(x * cw), Math.floor((b.H - 1 - y) * ch), Math.ceil(cw), Math.ceil(ch));
+  }
+  // rate marks on a coarse lattice: one short line per block, length by rate
+  const step = Math.max(1, Math.round(b.W / 24)); g.strokeStyle = dark ? "rgba(230,245,200,.55)" : "rgba(0,70,60,.55)"; g.lineWidth = dpr;
+  let mm = 1; for (let i = 0; i < b.N; i++) mm = Math.max(mm, Math.hypot(b.mx[i], b.my[i]) / b.s[i]);
+  for (let y = step >> 1; y < b.H; y += step) for (let x = step >> 1; x < b.W; x += step) { const i = y * b.W + x, vx = b.mx[i] / b.s[i] / mm, vy = b.my[i] / b.s[i] / mm, cx = (x + .5) * cw, cy = (b.H - 1 - y + .5) * ch, L = step * cw * .9;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + vx * L, cy - vy * L); g.stroke(); }
+}
+const booksItems = (b, err) => { const k = b.books(), r = b.inRange(); return [["Stuff booked", k.stuff ? "exact" : "off", k.stuff], ["Warmth booked", k.warmth ? "exact" : "off", k.warmth], ["Rate x booked", k.momx ? "exact" : "off", k.momx], ["Rate y booked", k.momy ? "exact" : "off", k.momy], ["In range", r ? "yes" : "no", r], ["Latch", fmt(b.latches), err ? false : null, err || ""]]; };
+
+/* hero box */
+let hero = new RC.FlowBox(48, 30); hero.heater = [24, 30000];
+function heroTick() { if (hero.latches < 6000) { for (let k = 0; k < 2; k++) hero.latch(); } paintFlow($("heroC"), hero, true); led($("heroBooks"), booksItems(hero).slice(0, 4).concat([["Latch", fmt(hero.latches), null]])); requestAnimationFrame(heroTick); }
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (still) { for (let k = 0; k < 400; k++) hero.latch(); paintFlow($("heroC"), hero, true); led($("heroBooks"), booksItems(hero).slice(0, 4)); } else requestAnimationFrame(heroTick);
+
+/* flow section */
+let fb, fGo = false, fErr = "";
+function fMake() { const [W, H] = $("fSize").value.split("x").map(Number); fb = new RC.FlowBox(W, H); fb.heater = [W >> 1, Number($("fHeat").value)]; fb.plant = $("fPlant").checked ? "assign" : null; fErr = ""; fShow(); }
+function fShow() { paintFlow($("flowC"), fb, false); led($("flowBooks"), booksItems(fb, fErr));
+  $("flowNote").textContent = fErr ? `Refused at latch ${fb.latches}: lift's product would pass 2^53 = 9,007,199,254,740,992, past which the page's numbers stop being exact. The Python library has no such ceiling, because its whole numbers grow as needed. The C core refuses the same way with RC_OVERFLOW.` :
+  `${fmt(fb.latches)} latches, ${fmt(fb.work)} face trades so far. Warmest row ${fb.warmRow() === null ? "—" : fb.warmRow().toFixed(1)} of ${fb.H}. ${fb.plant ? "The plant sets warmth in one place instead of trading it, so the warmth books open at once." : "Lines show the rate per unit of stuff."}`; }
+function fLoop() { if (!fGo) return; const t0 = now(); try { while (now() - t0 < 14) fb.latch(); } catch (e) { fErr = e.message; fGo = false; $("fRun").textContent = "Run"; } fShow(); if (fGo) requestAnimationFrame(fLoop); }
+$("fRun").onclick = () => { if (fErr) fMake(); fGo = !fGo; $("fRun").textContent = fGo ? "Pause" : "Run"; if (fGo) requestAnimationFrame(fLoop); };
+$("fReset").onclick = () => { fGo = false; $("fRun").textContent = "Run"; fMake(); };
+for (const id of ["fSize", "fHeat", "fPlant"]) $(id).onchange = () => { fGo = false; $("fRun").textContent = "Run"; fMake(); };
+fMake(); for (let k = 0; k < 120; k++) fb.latch(); fShow();
+
+/* membrane */
+function memPaint(m, n) { const c = $("memC"), [w, h] = fit(c); c.width = m.G; c.height = m.G; const g = c.getContext("2d"), img = g.createImageData(m.G, m.G); let hi = 1e-300;
+  for (const v of n) hi = Math.max(hi, Math.abs(v)); const ex = [47, 111, 214], fl = [224, 96, 47], bg = getComputedStyle(document.body).backgroundColor.match(/\d+/g).map(Number);
+  for (let i = 0; i < n.length; i++) { const t = Math.min(1, Math.sqrt(Math.abs(n[i]) / hi)), col = n[i] >= 0 ? ex : fl; for (let k = 0; k < 3; k++) img.data[4 * i + k] = bg[k] + (col[k] - bg[k]) * t; img.data[4 * i + 3] = 255; }
+  g.putImageData(img, 0, 0); }
+function memRun() { const G = +$("mG").value, N = +$("mN").value, A = new RC.Membrane(G), F = new RC.Membrane(G, true);
+  for (const m of [A, F]) { m.n[(G >> 2) * G + (G >> 2)] = 4000; m.n[((G * 5) >> 3) * G + ((G * 2) >> 3)] = -2500; }
+  const n0 = A.n.slice(); let phase = 0, k = 0; const t0 = now(); $("mRun").disabled = true;
+  const step = () => { const s = now(); while (now() - s < 14 && phase < 2) { if (phase === 0) { A.forward(); F.forward(); } else { A.back(); F.back(); } if (++k === N) { if (phase === 0) memPaint(A, A.n); phase++; k = 0; } }
+    if (phase === 0 && (k & 63) === 0) memPaint(A, A.n);
+    if (phase < 2) { led($("memLedger"), [[phase ? "Running back" : "Running out", `${fmt(k)} / ${fmt(N)}`, null]]); requestAnimationFrame(step); return; }
+    let hA = 0, hF = 0, err = 0, res = new Float64Array(G * G);
+    for (let i = 0; i < G * G; i++) { if (A.n[i] === n0[i] && A.b[i] === 0) hA++; if (F.n[i] === n0[i] && F.b[i] === 0) hF++; res[i] = F.n[i] - n0[i]; err = Math.max(err, Math.abs(res[i])); }
+    memPaint(F, res); $("memCap").textContent = "After the run back: what the float twin left behind, scaled up to be seen. The exact membrane leaves nothing.";
+    led($("memLedger"), [["Exact cells home", `${fmt(hA)} / ${fmt(G * G)}`, hA === G * G], ["Float cells home", `${fmt(hF)} / ${fmt(G * G)}`, hF === G * G ? true : false, `largest leftover ${err.toExponential(2)}`], ["Clock change", `${fmt(Math.round(now() - t0))} ms`, null, `${fmt(2 * N)} steps each`]]);
+    bars($("memBars"), [["exact home", hA, "", fmt(hA)], ["float home", hF, "f", fmt(hF)]], G * G); $("mRun").disabled = false; };
+  requestAnimationFrame(step); }
+$("mRun").onclick = memRun;
+
+/* turning */
+const pts = []; for (let x = -30; x <= 30; x++) for (let y = -30; y <= 30; y++) pts.push([x, y]);
+const heads = []; for (let Q = 2; Q <= 8; Q++) for (let P = 1; P < Q; P++) { let a = P, b = Q; while (b) [a, b] = [b, a % b]; if (a === 1) heads.push([P, Q]); }
+$("tH").innerHTML = heads.map(([P, Q]) => `<option value="${P}/${Q}"${P === 1 && Q === 4 ? " selected" : ""}>heading ${P}/${Q} (${(4 * Math.atan(P / Q) * 180 / Math.PI / 2).toFixed(1)}°)</option>`).join("");
+const coll = (f, P, Q) => { const m = new Map(); for (const [x, y] of pts) { const k = f(x, y, P, Q).join(); m.set(k, (m.get(k) || 0) + 1); } return m; };
+function turnShow() { const [P, Q] = $("tH").value.split("/").map(Number), c = $("turnC"), [w, h] = fit(c), dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = w * dpr; c.height = h * dpr; const g = c.getContext("2d"), half = c.width / 2, sc = Math.min(half, c.height) / 92;
+  const ms = coll(RC.shears, P, Q), mr = coll(RC.rounded, P, Q);
+  for (const [side, m, f] of [[0, ms, RC.shears], [1, mr, RC.rounded]]) { const ox = side * half + half / 2, oy = c.height / 2;
+    for (const [x, y] of pts) { const [u, v] = f(x, y, P, Q), n = m.get(u + "," + v); g.fillStyle = n > 1 ? css("--bad") : css("--ex"); g.fillRect(ox + u * sc - sc * .4, oy - v * sc - sc * .4, sc * .8, sc * .8); } }
+  const lost = pts.length - mr.size; led($("turnLedger"), [["Three shears", `${pts.length - ms.size} collisions`, ms.size === pts.length], ["Rounded", `${fmt(lost)} collisions`, lost === 0, "points that land on a taken place"]]); }
+function turnBars() { const rows = heads.map(([P, Q]) => [`${P}/${Q}`, pts.length - coll(RC.rounded, P, Q).size, "b"]); const mx = Math.max(...rows.map(r => r[1])); bars($("turnBars"), rows, mx);
+  if (heads.some(([P, Q]) => coll(RC.shears, P, Q).size !== pts.length)) $("turnBars").insertAdjacentHTML("afterbegin", `<p class="n">A three-shear collision was found.</p>`); }
+$("tH").onchange = turnShow;
+$("tRun").onclick = () => { const [P, Q] = $("tH").value.split("/").map(Number); const t0 = now();
+  let img = pts.map(p => p.slice()); for (let k = 0; k < 360; k++) img = img.map(([x, y]) => RC.shears(x, y, P, Q)); for (let k = 0; k < 360; k++) img = img.map(([x, y]) => RC.unshears(x, y, P, Q));
+  const hs = img.filter((p, i) => p[0] === pts[i][0] && p[1] === pts[i][1]).length;
+  const [c, s, d] = RC.unit(P, Q), cf = c / d, sf = s / d; let f = pts.map(p => p.slice()); for (let k = 0; k < 360; k++) f = f.map(([x, y]) => [x * cf - y * sf, x * sf + y * cf]); for (let k = 0; k < 360; k++) f = f.map(([x, y]) => [x * cf + y * sf, -x * sf + y * cf]);
+  const hf = f.filter((p, i) => p[0] === pts[i][0] && p[1] === pts[i][1]).length; turnShow();
+  $("turnLedger").insertAdjacentHTML("beforeend", `<div><span class="${hs === pts.length ? "y" : "n"}">Shears: 360 out, 360 back</span><b>${fmt(hs)} / ${fmt(pts.length)} home</b></div><div><span class="${hf === pts.length ? "y" : "n"}">Float turn: 360 out, 360 back</span><b>${fmt(hf)} / ${fmt(pts.length)} home</b><span class="cap">${fmt(Math.round(now() - t0))} ms for both</span></div>`); };
+
+/* flux */
+function fluxRun() { const n = +$("xN").value, L = +$("xL").value, t0 = now();
+  const make = () => { const f = new RC.Flux(n === 4 ? 400 : 100 * n); if (n === 4) { f.add("simple", 2, [0, 1], 2, 1, 2); f.add("venting", 2, [1, 2], 3, 1, 4); f.add("heavy", 2, [2, 3], 3, 0, 1); f.add("lonely", 1, [9], 2, 1, 8); } else for (let i = 0; i < n; i++) f.add("p" + i, i % 4 === 3 ? 1 : 2, [i, i + 1], 2 + (i % 3), i % 4, 8); return f; };
+  const A = make(), B = make(); let books = true, rbooks = true, maxA = 0, maxB = 0;
+  for (let k = 0; k < L; k++) { if (k === L >> 1) { A.drain(A.field - 4); B.drain(B.field - 4); } A.latch(); B.latch();
+    let fr = Infinity; for (const q of B.p) fr = Math.min(fr, q.due); for (const q of B.p) { q.due -= fr; if (q.due > maxB) maxB = q.due; } B.front = 0;
+    if ((k & 255) === 0) { books = books && A.books(); rbooks = rbooks && B.books(); } }
+  for (const q of A.p) maxA = Math.max(maxA, q.due); books = books && A.books();
+  const same = A.p.every((q, i) => q.served === B.p[i].served && q.refused === B.p[i].refused && q.L === B.p[i].L);
+  const c = $("fluxC"), [w, h] = fit(c), dpr = Math.min(2, devicePixelRatio || 1); c.width = w * dpr; c.height = h * dpr; const g = c.getContext("2d"), hi = Math.max(...A.p.map(q => q.served)), bw = c.width / A.p.length;
+  g.fillStyle = css("--ex"); A.p.forEach((q, i) => { const bh = (c.height - 30 * dpr) * q.served / hi; g.fillRect(i * bw + (bw > 6 ? 1 : 0), c.height - bh, Math.max(1, bw - (bw > 6 ? 2 : 0)), bh); });
+  if (n === 4) { g.fillStyle = css("--ink"); g.font = `${13 * dpr}px Inter`; A.p.forEach((q, i) => g.fillText(`${q.name} ${q.served}`, i * bw + 6 * dpr, 18 * dpr)); }
+  const recon = A.p.reduce((s, q) => s + q.reconfigs, 0);
+  led($("fluxLedger"), [["Books every 256 latches", books ? "held" : "off", books], ["Front moved back", A.frontBack ? "yes" : "never", !A.frontBack], ["Largest due, plain", fmt(maxA), null, `ceiling near ${(2 ** 53 / (maxA / L)).toExponential(1)} latches`], ["Largest due, rebased", fmt(maxB), null, "stays bounded"], ["Rebased run the same", same ? "every count" : "differs", same], ["Reconfigurations", fmt(recon), null, `${fmt(Math.round(now() - t0))} ms for both runs`]]); }
+$("xRun").onclick = fluxRun;
+
+/* precision */
+function precShow() { const S = +$("pS").value, n = +$("pE").value, t0 = now(); let p = 1n, q = 1n; for (let k = 0; k < S; k++) [p, q] = RC.sqrt2Step(p, q);
+  const e1 = p * p - 2n * q * q, qd = q.toString().length, good = Math.max(0, 2 * (qd - 1));
+  const [en, ed] = RC.eStage(n); let f = 1n; for (let k = 2; k <= n; k++) f *= BigInt(k); const bd = (f * BigInt(n)).toString().length - 1;
+  const show = Math.min(good, 1200), dt = now() - t0;
+  led($("precLedger"), [["√2 step " + S, `${fmt(qd)} digits in q`, null], ["p² − 2q²", e1.toString(), e1 === 1n], ["Correct digits, at least", fmt(good), null, "read from q, since the gap is below 1/q²"], ["Float √2", "16 digits", null, Math.SQRT2.toString()], ["e stage " + n, `${fmt(bd)} digits sure`, null, "tail below 1/(n!·n)"], ["Clock change", `${fmt(Math.round(dt))} ms`, null]]);
+  $("precDigits").innerHTML = `√2 ≈ ${esc(RC.digits(p, q, show))}${good > show ? ` <span class="cap">… ${fmt(good - show)} more sure digits not shown</span>` : ""}<br><br>e ≈ ${esc(RC.digits(en, ed, Math.min(bd, 600)))}`; }
+$("pS").oninput = precShow; $("pE").oninput = precShow;
+
+/* carry */
+function carryRun() { const [n, d] = $("cR").value.split("/").map(Number), T = +$("cT").value, t0 = now(); const a = RC.carryRun(n, d, T), f = RC.floatRun(n, d, T);
+  led($("carryLedger"), [["Carry books every tick", a.held ? "held" : "off", a.held], ["Pulses", fmt(a.count), null, `carry left ${a.acc} of ${d}`], ["Float pulses", fmt(f.sent), f.sent === a.count, f.sent === a.count ? "same total" : `off by ${fmt(f.sent - a.count)}`], ["Clock change", `${fmt(Math.round(now() - t0))} ms`, null]]);
+  bars($("carryBars"), [["carry off", 0, "", "0"], ["float misfires", f.wrong, "f"]], Math.max(1, f.wrong)); }
+$("cRun").onclick = carryRun;
+
+/* design, in a worker when the browser allows one */
+const workerSrc = $("eng").textContent + `\nonmessage = e => { const { v, name, W, plant } = e.data, H = W >> 1, T = RC.target(name, W, H), t0 = performance.now();
+ const r = RC["design" + (v === 1 ? "" : v)](T, W, H, { plant }); const out = { v, ms: performance.now() - t0, work: r.work, refined: r.refined, squeezed: r.squeezed, match: r.match, cells: r.cells, missing: r.missing || 0 };
+ if (v === 4) { out.T = T; out.play = RC.play(r, W, H); }
+ postMessage(out); };`;
+let worker = null; try { worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }))); } catch (e) { worker = null; }
+const runV = (msg) => new Promise(res => { if (worker) { const h = e => { if (e.data.v === msg.v) { worker.removeEventListener("message", h); res(e.data); } }; worker.addEventListener("message", h); worker.postMessage(msg); }
+  else setTimeout(() => { const H = msg.W >> 1, T = RC.target(msg.name, msg.W, H), t0 = now(); const r = RC["design" + (msg.v === 1 ? "" : msg.v)](T, msg.W, H, { plant: msg.plant }); res({ v: msg.v, ms: now() - t0, work: r.work, refined: r.refined, squeezed: r.squeezed, match: r.match, cells: r.cells, missing: r.missing || 0, T, play: msg.v === 4 ? RC.play(r, msg.W, H) : null }); }, 30); });
+async function designRun() { const name = $("dT").value, W = +$("dW").value, plant = $("dPlant").checked; $("dRun").disabled = true; const got = [];
+  const vs = plant ? [4] : [1, 2, 3, 4].filter(v => v === 4 || (v === 3 && W <= 240) || W <= 96);
+  for (const v of vs) { led($("desLedger"), [["Running", `version ${v}`, null, worker ? "in a worker" : "on the page"]]); got.push(await runV({ v, name, W, plant })); }
+  const r4 = got[got.length - 1], full = r4.match === r4.cells;
+  led($("desLedger"), [["Cells reproduced", `${fmt(r4.match)} / ${fmt(r4.cells)}`, full, plant ? (full ? "the plant was not caught" : "the plant is caught: squeezing untested breaks the picture") : ""], ["Letters", `${fmt(r4.refined)} → ${fmt(r4.squeezed)}`, null, "refined, then squeezed"], ["Work, version 4", fmt(r4.work), null]]);
+  const mx = Math.max(...got.map(g => g.ms)); bars($("desBars"), got.map(g => [`version ${g.v}`, g.ms, g.v === 4 ? "" : "f", `${fmt(Math.round(g.ms))} ms`]), mx);
+  const c = $("desC"), H = W >> 1; c.width = 2 * W + 2; c.height = H; const g = c.getContext("2d"), bg = getComputedStyle(document.body).backgroundColor;
+  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { g.fillStyle = r4.T[y][x] ? css("--ex") : bg; g.fillRect(x, y, 1, 1); const pv = r4.play ? r4.play[y][x] : r4.T[y][x]; g.fillStyle = pv !== r4.T[y][x] ? css("--bad") : pv ? css("--ex") : bg; g.fillRect(W + 2 + x, y, 1, 1); }
+  $("dRun").disabled = false; }
+$("dRun").onclick = designRun;
+
+/* static tables from the desk runs */
+$("limitRows").innerHTML = [
+ ["Flow box", "128 × 80; heater 3,000 to 10¹¹ a latch; 3,000 latches", "Nothing in the books. At heater 10¹¹ lift's product passes 2⁵³: refused at latch 10 on 32 × 20, latch 2 on 64 × 40.", "Refuse at 2⁵³ instead of rounding without telling (page only; Python grows its numbers)", "Books exact at every latch of every run; refusal at the ceiling"],
+ ["Run back", "128 × 128 for 2,000 steps; 32 × 32 for 10,000", "Nothing", "None needed", "Every cell home; float twin: 0 cells home, leftovers near 10⁻⁸"],
+ ["Turning", "Every heading with Q ≤ 12; 360 turns out and back", "Nothing for shears. Rounding: up to 860 collisions", "None needed", "0 collisions; 3,721 / 3,721 home; float: 1 / 3,721"],
+ ["Pattern flux", "512 patterns, 200,000 latches", "Dues only grow: about 10¹² latches to 2⁵³", "Rebase: take the front off every due after each latch", "Same counts in every pattern; dues stay bounded"],
+ ["Precision", "√2 to step 17 (about 50,000 digits); e to stage 400", "Only the clock: each √2 step costs about four times the one before", "None needed", "p² − 2q² = 1 at every step"],
+ ["Carry", "10⁷ ticks at 7/3", "Nothing", "None needed", "Books at every tick; float: 2,831,850 misfires"],
+ ["Alphabet design", "RINGS and DISC to 480 × 240", "Cost: 50.5 s at 160 × 80, about 300 million table touches", "v2 distinct entries; v3 passes and an index; v4 merge in place", "RINGS 160 × 80 in 0.26 s; 480 × 240 in 10.5 s; every cell matched"]
+].map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("");
+$("desRows").innerHTML = [["DISC", "96 × 48", "516 ms", "107 ms", "~600 ms", "~60 ms", "147 → 56", "4,608 / 4,608"], ["RINGS", "96 × 48", "1,517 ms", "1,249 ms", "498 ms", "46 ms", "458 → 61 (v3, v4: 330 → 58)", "4,608 / 4,608"], ["DISC", "160 × 80", "6,647 ms", "934 ms", "380 ms", "62 ms", "381 → 111 (v3, v4: 110)", "12,800 / 12,800"], ["RINGS", "160 × 80", "50,509 ms", "35,481 ms", "7,760 ms", "260 ms", "1,421 → 173 (v3, v4: 1,294 → 183)", "12,800 / 12,800"], ["RINGS", "240 × 120", "not run", "416,494 ms", "46,483 ms", "1,385 ms", "2,860 → 402", "28,800 / 28,800"], ["RINGS", "480 × 240", "not run", "not run", "not run", "10,512 ms", "10,643 → 1,013", "115,200 / 115,200"]]
+ .map(r => `<tr>${r.map((c, i) => `<td${i > 1 ? ' class="r"' : ""}>${c}</td>`).join("")}</tr>`).join("");
+$("ranList").innerHTML = ["17 desk checks against the Python library: the mouth rule, the flow box state after 300 latches, the four-pattern flux, turning collisions and image, membrane out and back, √2, e at stage 20, carry, three alphabet designs), rechecked live when this page loads", "Every machine on this page, live, with its planted fault: the set warmth, the float membrane, rounded turning, the float carry, the untested squeeze", "Versions 2 and 4 of alphabet design checked against versions 1 and 3 for the same letters, table and played rows, at every size where both ran", "Headless Chrome screenshots of this page at desktop and phone widths"].map(s => `<li>${esc(s)}</li>`).join("");
+$("notList").innerHTML = ["The flow box against a laboratory flow or any Navier–Stokes solver; nothing here says how closely it matches real air or water", "Version 1 of design above 160 × 80, version 2 above 240 × 120, version 3 at 480 × 240: each was too slow to finish here", "The page's engines on the ESP32 board; the C core and its board runs are in the repo, not here", "Clock changes on your device: the desk figures come from one workspace, and yours will differ"].map(s => `<li>${esc(s)}</li>`).join("");
+
+/* desk = page, live */
+function deskCheck() { let ok = 0, bad = []; const eq = (name, a, b) => { if (JSON.stringify(a) === JSON.stringify(b)) ok++; else bad.push(name); };
+  const b = new RC.FlowBox(); b.puff(16, 17, 4000); for (let k = 0; k < 300; k++) b.latch(); eq("flow", b.fingerprint(), DESK.flow.hash); eq("flow books", [b.fed, b.vented], [DESK.flow.fed, DESK.flow.vented]);
+  const f = new RC.Flux(400); f.add("simple", 2, [0, 1], 2, 1, 2); f.add("venting", 2, [1, 2], 3, 1, 4); f.add("heavy", 2, [2, 3], 3, 0, 1); f.add("lonely", 1, [9], 2, 1, 8);
+  for (let k = 0; k < 2000; k++) { if (k === 1000) f.drain(f.field - 4); f.latch(); } eq("flux", f.p.map(q => [q.name, q.served, q.refused, q.reconfigs, q.L]), DESK.flux.rows); eq("flux field", f.field, DESK.flux.field);
+  const u = fn => new Set(pts.map(([x, y]) => fn(x, y, 1, 4).join())).size; eq("rounded", pts.length - u(RC.rounded), DESK.turn.rounded_1_4); eq("shears", pts.length - u(RC.shears), DESK.turn.shears_1_4); eq("turn image", RC.fnv(pts.flatMap(([x, y]) => RC.shears(x, y, 1, 4))), DESK.turn.hash_1_4);
+  eq("unshears", pts.every(([x, y]) => { const [a, c] = RC.shears(x, y, 1, 4), [p, q] = RC.unshears(a, c, 1, 4); return p === x && q === y; }), true);
+  const m = new RC.Membrane(32); m.n[332] = 4000; m.n[661] = -2500; const b0 = m.b.slice(), n0 = m.n.slice(); for (let k = 0; k < 1000; k++) m.forward(); eq("membrane", RC.fnv([...m.n]), DESK.membrane.hash_after_1000);
+  for (let k = 0; k < 1000; k++) m.back(); let home = 0; for (let i = 0; i < 1024; i++) { if (m.b[i] === b0[i]) home++; if (m.n[i] === n0[i]) home++; } eq("home", home, DESK.membrane.home);
+  const gcd = (a, c) => { while (c) [a, c] = [c, a % c]; return a; }; let p = 1n, q = 1n; for (let k = 0; k < 6; k++) [p, q] = RC.sqrt2Step(p, q); const g1 = gcd(p, q); eq("sqrt2", [String(p / g1), String(q / g1)], [DESK.sqrt2.p, DESK.sqrt2.q]);
+  const [en, ed] = RC.eStage(20), g2 = gcd(en, ed); eq("e20", String(en / g2) + "/" + String(ed / g2), DESK.e20.value);
+  const cr = RC.carryRun(7, 3, 100000); eq("carry", [cr.count, cr.acc], [DESK.carry.count, DESK.carry.acc]);
+  for (const [nm, want] of [["XOR", [0, 2, 2, 8, 288]], ["DISC", [32, 15, 14, 102, 288]], ["RINGS", [136, 23, 10, 138, 288]]]) { const r = RC.design(RC.target(nm, 24, 12), 24, 12); eq("design " + nm, [r.conflicts0, r.refined, r.squeezed, r.entries, r.match], want); }
+  eq("mouth", [RC.mouth(5, 2), RC.mouth(7, 2), RC.mouth(-5, 2), RC.mouth(-7, 2), RC.mouth(-1, 2)], [2, 4, -2, -4, 0]);
+  const total = ok + bad.length; $("deskN").textContent = `${ok} of ${total} matched`; $("deskN").className = bad.length ? "n" : "y"; document.body.dataset.desk = `${ok}/${total}`;
+  if (bad.length) $("deskN").insertAdjacentHTML("afterend", `<span class="cap">differed: ${esc(bad.join(", "))}</span>`); }
+
+setTimeout(() => { deskCheck(); turnShow(); turnBars(); precShow(); carryRun(); fluxRun(); memRun(); designRun(); }, 60);
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { turnShow(); fShow(); }, 150); });
+}</script>
+</body>
+</html>
