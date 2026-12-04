@@ -1,0 +1,107 @@
+// ---------------------------------------------------------------- the mouths (DESK stream, FIFO for the emulator, a DMA queue for the board)
+#ifdef DESK
+static void m_cmd(uint8_t c, const uint8_t *p, int n) { desk_cmd(c, p, n); }
+static void m_data(const void *p, int nb) { desk_data((const uint8_t *)p, nb); }
+static void m_fence(int s) { (void)s; }
+static void m_wait(int s) { (void)s; }
+static void m_wait_all(void) {}
+static void m_begin(void) {}
+static void hold_ms(int ms) { (void)ms; }
+static uint32_t cyc(void) { return 0; }
+#elif defined(MOUTH_FIFO)
+static void m_cmd(uint8_t c, const uint8_t *p, int n) {
+#ifndef NULL_WIRE
+  digitalWrite(PIN_DC, LOW); SPI.write(c); digitalWrite(PIN_DC, HIGH); if (n) SPI.writeBytes(p, n);
+#else
+  (void)c; (void)p; (void)n;
+#endif
+}
+static void m_data(const void *p, int nb) {
+#ifndef NULL_WIRE
+  SPI.writeBytes((const uint8_t *)p, nb);
+#else
+  (void)p; (void)nb;
+#endif
+}
+static void m_fence(int s) { (void)s; }
+static void m_wait(int s) { (void)s; }
+static void m_wait_all(void) {}
+static void m_begin(void) {
+#ifndef NULL_WIRE
+  pinMode(PIN_DC, OUTPUT); pinMode(PIN_CS, OUTPUT); digitalWrite(PIN_CS, HIGH);
+  SPI.begin(PIN_SCK, -1, PIN_MOSI, -1); SPI.beginTransaction(SPISettings(WIRE_HZ, MSBFIRST, SPI_MODE0)); digitalWrite(PIN_CS, LOW);
+#endif
+}
+static void hold_ms(int ms) { delay(ms); }
+static uint32_t cyc(void) { return esp_cpu_get_cycle_count(); }
+#else
+#define QN 64
+static spi_device_handle_t dev;
+static spi_transaction_t TQ[QN];
+static uint8_t PRM[QN][8];
+static uint32_t q_in, q_done, q_mark[2];
+static void IRAM_ATTR dc_cb(spi_transaction_t *t) { gpio_set_level((gpio_num_t)PIN_DC, (int)(intptr_t)t->user); }
+static void q_reap(void) { spi_transaction_t *r; spi_device_get_trans_result(dev, &r, portMAX_DELAY); q_done++; }
+static spi_transaction_t *q_slot(int *k) { if (q_in - q_done >= QN) q_reap(); *k = (int)(q_in % QN); spi_transaction_t *t = &TQ[*k]; memset(t, 0, sizeof *t); return t; }
+static void q_go(spi_transaction_t *t) { spi_device_queue_trans(dev, t, portMAX_DELAY); q_in++; }
+static void m_cmd(uint8_t c, const uint8_t *p, int n) {
+  int k; spi_transaction_t *t = q_slot(&k); t->length = 8; t->flags = SPI_TRANS_USE_TXDATA; t->tx_data[0] = c; t->user = (void *)0; q_go(t);
+  if (n) { t = q_slot(&k); t->length = 8 * n; t->user = (void *)1;
+    if (n <= 4) { t->flags = SPI_TRANS_USE_TXDATA; memcpy(t->tx_data, p, n); } else { memcpy(PRM[k], p, n); t->tx_buffer = PRM[k]; }
+    q_go(t); }
+}
+static void m_data(const void *p, int nb) { int k; spi_transaction_t *t = q_slot(&k); t->length = 8 * nb; t->tx_buffer = p; t->user = (void *)1; q_go(t); }
+static void m_fence(int s) { q_mark[s] = q_in; }
+static void m_wait(int s) { while ((int32_t)(q_done - q_mark[s]) < 0) q_reap(); }
+static void m_wait_all(void) { while (q_done != q_in) q_reap(); }
+static void m_begin(void) {
+  gpio_set_direction((gpio_num_t)PIN_DC, GPIO_MODE_OUTPUT);
+  spi_bus_config_t bus; memset(&bus, 0, sizeof bus);
+  bus.mosi_io_num = PIN_MOSI; bus.miso_io_num = -1; bus.sclk_io_num = PIN_SCK; bus.quadwp_io_num = -1; bus.quadhd_io_num = -1;
+  bus.max_transfer_sz = STRIP * 2 + 64;
+  spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO);
+  spi_device_interface_config_t d; memset(&d, 0, sizeof d);
+  d.clock_speed_hz = WIRE_HZ; d.mode = 0; d.spics_io_num = PIN_CS; d.queue_size = QN; d.pre_cb = dc_cb;
+  spi_bus_add_device(SPI2_HOST, &d, &dev);
+}
+static void hold_ms(int ms) { m_wait_all(); delay(ms); }
+static uint32_t cyc(void) { return esp_cpu_get_cycle_count(); }
+#endif
+
+// ---------------------------------------------------------------- the panel
+static uint32_t f_bytes;
+static int32_t wx0 = -1, wx1 = -1, wy0 = -1, wy1 = -1;
+static void cmd(uint8_t c, const uint8_t *p, int n) { f_bytes += 1 + n; m_cmd(c, p, n); }
+static void pix(const void *p, int nb) { f_bytes += nb; m_data(p, nb); }
+static void window(int x0, int x1, int y0, int y1) {
+  if (x0 != wx0 || x1 != wx1) { uint8_t a[4] = {(uint8_t)(x0 >> 8), (uint8_t)x0, (uint8_t)(x1 >> 8), (uint8_t)x1}; cmd(0x2A, a, 4); wx0 = x0; wx1 = x1; }
+  if (y0 != wy0 || y1 != wy1) { uint8_t b[4] = {(uint8_t)(y0 >> 8), (uint8_t)y0, (uint8_t)(y1 >> 8), (uint8_t)y1}; cmd(0x2B, b, 4); wy0 = y0; wy1 = y1; }
+  cmd(0x2C, 0, 0); }
+static void panel_begin(void) {
+#ifdef ON_BOARD
+  pinMode(PIN_RST, OUTPUT); digitalWrite(PIN_RST, HIGH); delay(5); digitalWrite(PIN_RST, LOW); delay(20); digitalWrite(PIN_RST, HIGH); delay(150);
+#endif
+  m_begin();
+  cmd(0x01, 0, 0); hold_ms(150);
+  cmd(0x11, 0, 0); hold_ms(120);
+  { uint8_t v = 0x55; cmd(0x3A, &v, 1); }
+  { uint8_t m = 0x60;
+#ifdef ROT180
+    m = 0xA0;
+#endif
+#ifndef RGB_ORDER
+    m |= 0x08;
+#endif
+    cmd(0x36, &m, 1); }
+#ifdef NO_INVERT
+  cmd(0x20, 0, 0);
+#else
+  cmd(0x21, 0, 0);
+#endif
+  cmd(0x13, 0, 0); cmd(0x29, 0, 0);
+  wx0 = wx1 = wy0 = wy1 = -1; }
+static uint16_t glass(int32_t r, int32_t g, int32_t b) {    // 8-bit channels to 565, in wire order
+  r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+  uint16_t v = (uint16_t)(((r * 249 + 1014) >> 11) << 11 | ((g * 253 + 505) >> 10) << 5 | ((b * 249 + 1014) >> 11));
+  return (uint16_t)((v >> 8) | (v << 8)); }
+

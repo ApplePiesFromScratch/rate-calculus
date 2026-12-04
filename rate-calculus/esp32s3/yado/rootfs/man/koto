@@ -1,0 +1,43 @@
+KOTO, YADO's language
+
+A line that starts with a word is a command:
+  ls -l /bin | grep a > out
+  a bare word is text; $x is a value;
+  ${expr} is an expression; $(cmd) is a command's
+  output.  "text with $x and ${1 + 1}"  'raw text'
+  (expr)   > file   >> file   < file
+  cmd &  (in the background)
+Names:     let x = 3/4        x = x + 1
+Numbers:   exact fractions. 1.25 is 5/4.
+           Too wide to hold: wide.
+Readings:  (value; rate). * is the book's mix,
+           / is derived division.
+           iso(v, r)  val(x)  rt(x)  rate(a, b)
+           when(gap)
+Lists:     [1, 2, 3]  l[0]  len(l)  l + [5]
+           push $l (4)   (a bare 4 would be text)
+           The shell shows a list one item a line.
+Text:      len upper lower trim find split join
+           words lines
+Choosing:  if x > 1 { } elif x == 1 { } else { }
+Repeating: while c { }   for v in list { }
+           break  next
+           for i in 10 { } counts 0..9
+           for l in text { } goes by line
+Functions: fn area w h { return w * h }
+           area 3 4    (a command: shows 12;
+                        number words come as numbers)
+           area(3, 4)  (a value, in expressions)
+Refusals:  theta, wide, no quotient, no such ...
+           are values with names. They pass
+           through sums and print in amber.
+           ok(x) asks. An if or while on a
+           refusal stops the program, with its line.
+Input:     input() reads a line; Ctrl-D ends input
+           (input() then gives the refusal no such).
+Programs:  a file of KOTO. ./file runs it; files in
+           /bin run by name. args holds its words
+           (as text); $1 is args[0]; exit ends it.
+Libraries: use /lib/text.k
+Lines:     at most 512 letters. A longer line is
+           refused whole, never cut and run.

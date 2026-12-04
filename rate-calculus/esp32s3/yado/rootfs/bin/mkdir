@@ -1,0 +1,5 @@
+# mkdir names: new folders
+for a in args {
+  let r = mkdir(a)
+  if not ok(r) { echo "mkdir: $a: $r" }
+}

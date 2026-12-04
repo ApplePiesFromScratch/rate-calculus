@@ -1,0 +1,20 @@
+# head [-n N | -N] [file]: the first N lines (10 if not said)
+let n = 10
+let f = ""
+let i = 0
+while i < len(args) {
+  let a = args[i]
+  if a == "-n" { i = i + 1; n = num(args[i]) } elif find(a, "-") == 0 and ok(num(slice(a, 1))) { n = num(slice(a, 1)) } else { f = a }
+  i = i + 1
+}
+if f == "" {                                          # the first n, then stop: the writer before it ends quietly
+  let k = 0
+  let l = input()
+  while ok(l) and k < n {
+    echo $l
+    k = k + 1
+    if k < n { l = input() }
+  }
+  exit
+}
+for l in slice(lines(read(f)), 0, n) { echo $l }

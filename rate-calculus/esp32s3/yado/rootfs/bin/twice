@@ -1,0 +1,13 @@
+# twice command...: runs it on two boards, of different chips when one comes soon enough, and compares every byte.
+# Same bytes: the answer. Different: "disagree: board A and board B" (one of them computed wrong). Writes are refused (once).
+if len(args) < 1 {
+  echo "twice: twice <command>"
+  exit
+}
+let id = spread(join(args, " "), "twice")
+if not ok(id) {
+  echo "twice: $id"
+  exit
+}
+let r = collect(id)
+if ok(r) { printn $r } else { echo "twice: $r" }

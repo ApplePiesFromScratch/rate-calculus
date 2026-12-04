@@ -1,0 +1,76 @@
+// KAKERU (掛ける, to multiply): what multiplying does, drawn in 3D. ESP32-C3 SuperMini + 2.0" ST7789 (320 x 240), whole numbers only.
+// Six scenes, each with what is often taught (amber) beside what the picture shows (green), and a live check (the lamps).
+//   1 A BOX GROWS         width x depth x height: the growth is slabs + rods + corner, exactly. The mix rule gives the slabs.
+//   2 TIMES MINUS ONE     a half turn. Twice is a whole turn, so (-1) x (-1) = 1.
+//   3 TIMES I             a quarter turn. Twice is a half turn: that is all i x i = -1 says.
+//   4 ARROW x ARROW       (a,b)(c,d) = (ac-bd, ad+bc): lengths multiply, turns add. Four whole multiplies, no angle.
+//   5 A TURN IN 3D        four whole numbers, composed exactly, beside the usual rounded sin/cos way, which creeps.
+//   6 ORDER MATTERS       tilt-then-spin is not spin-then-tilt; the four numbers say so exactly.
+// Hands: A next scene, B the other caption, C hold, press: start this scene again.
+// Wiring: SCK 4, MOSI 6, RST 10, DC 5, CS 7, BL 3V3. Stick press 2. Buttons A 3, B 20, C 21 (to ground).
+// Arduino IDE: "ESP32C3 Dev Module", USB CDC On Boot: Enabled. Serial Monitor 115200: the checks and real frame times.
+// Planted faults (uncomment one, see a lamp go red): PLANT_CORNER (scene 1), PLANT_SIGN (scenes 3, 4), PLANT_QUAT (scenes 5, 6).
+//#define PLANT_CORNER
+//#define PLANT_SIGN
+//#define PLANT_QUAT
+// ---- fixes (uncomment):
+//#define RGB_ORDER
+//#define NO_INVERT
+//#define ROT180
+//#define SAFE_SPI
+// Bench builds only (set by the tools): DESK, MOUTH_FIFO, NULL_WIRE, FRAMES=n.
+#define NO_FB
+#include <stdint.h>
+#include <string.h>
+#include <stdio.h>
+#include <stdarg.h>
+
+#ifndef DESK
+#include <Arduino.h>
+#include "esp_cpu.h"
+#include "esp_heap_caps.h"
+#ifdef MOUTH_FIFO
+#include <SPI.h>
+#else
+#include "driver/spi_master.h"
+#include "driver/gpio.h"
+#endif
+#include <esp_task_wdt.h>
+#endif
+#pragma GCC optimize("O2")
+#ifndef FRAMES
+#define FRAMES 0
+#endif
+#if !defined(DESK) && !defined(MOUTH_FIFO) && FRAMES == 0
+#define ON_BOARD 1
+#endif
+#define PIN_SCK 4
+#define PIN_MOSI 6
+#define PIN_RST 10
+#define PIN_DC 5
+#define PIN_CS 7
+#define PIN_JSW 2
+#define PIN_A 3
+#define PIN_B 20
+#define PIN_C 21
+#ifdef SAFE_SPI
+#define WIRE_HZ 20000000
+#else
+#define WIRE_HZ 40000000
+#endif
+#define SW 320
+#define SH 240
+#define TH 16
+#define NTY (SH / TH)
+#define STRIP (SW * TH)
+// ---------------------------------------------------------------- the shapes of things (first, for the IDE's prototypes)
+typedef struct { int16_t x, y; uint16_t c; char s[60]; } Txt;
+typedef struct { uint8_t kind; uint16_t c; int32_t x[3], y[3], r; int16_t ya, yb; } Prim;   // a triangle, a thick line or a dot, in 1/16 px
+#if defined(DESK)
+#define STAGE(...) do {} while (0)
+#elif FRAMES > 0
+#define STAGE(...) Serial0.printf(__VA_ARGS__)
+#else
+#define STAGE(...) Serial.printf(__VA_ARGS__)
+#endif
+

@@ -1,0 +1,28 @@
+# grep word [files]: the lines that hold word. -v: the lines that don't. -c: how many.
+let w = ""
+let invert = 0
+let count = 0
+let files = []
+for a in args {
+  if a == "-v" { invert = 1 } elif a == "-c" { count = 1 } elif w == "" { w = a } else { push $files $a }
+}
+let n = 0
+fn look l {
+  let hit = find(l, w) >= 0
+  if invert { hit = not hit }
+  if hit {
+    n = n + 1
+    if not count { echo $l }
+  }
+}
+if len(files) == 0 {
+  let l = input()                                     # what comes in is looked at a line at a time, never all held
+  while ok(l) {
+    look $l
+    l = input()
+  }
+}
+for f in files {
+  for l in lines(read(f)) { look $l }
+}
+if count { echo $n }

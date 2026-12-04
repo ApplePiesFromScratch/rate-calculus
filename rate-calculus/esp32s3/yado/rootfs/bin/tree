@@ -1,0 +1,11 @@
+# tree [folder]: everything under a folder
+fn walk p depth {
+  for n in dir(p) {
+    echo (slice("                                ", 0, depth * 2) + n)
+    if isdir(p + "/" + n) { walk(p + "/" + n, depth + 1) }
+  }
+}
+let top = "."
+if len(args) { top = args[0] }
+echo $top
+walk(top, 1)

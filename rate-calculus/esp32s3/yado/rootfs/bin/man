@@ -1,0 +1,8 @@
+# man name: the page about a command or a part of KOTO. man with no name lists the pages.
+if len(args) == 0 {
+  echo "pages:"
+  for p in dir("/man") { echo "  $p" }
+  exit
+}
+let t = read("/man/" + args[0])
+if ok(t) { printn $t } else { echo "man: no page for " + args[0] }

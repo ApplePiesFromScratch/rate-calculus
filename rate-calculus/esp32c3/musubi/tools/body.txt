@@ -1,0 +1,275 @@
+// ---------------------------------------------------------------- whole-number tools, colours, letters
+#ifdef DESK
+#define HEAP_DMA(n) malloc(n)
+#define FAST
+#else
+#define HEAP_DMA(n) heap_caps_malloc((n), MALLOC_CAP_DMA)
+#define FAST IRAM_ATTR
+#endif
+static void commas(char *o, uint64_t v) { char t[32]; int n = 0; do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v); int k = 0; for (int i = n - 1; i >= 0; i--) { o[k++] = t[i]; if (i && i % 3 == 0) o[k++] = ','; } o[k] = 0; }
+static const char *C1(uint64_t v) { static char b[4][32]; static int i; i = (i + 1) & 3; commas(b[i], v); return b[i]; }
+static uint16_t C_GROUND, C_DEEP, C_EX, C_FL, C_BAD, C_OK, C_LIME, C_DIM, C_WHITE, C_INK, C_SOFT, C_RULE;
+static uint16_t SHADE[5][64];                                  // five arc colours, each from dim (far) to bright (near)
+static void grow_colours(void) {
+  C_GROUND = glass(10, 26, 22); C_DEEP = glass(0, 54, 46); C_EX = glass(91, 143, 240); C_FL = glass(232, 112, 60); C_BAD = glass(255, 111, 89); C_OK = glass(95, 211, 166);
+  C_LIME = glass(230, 245, 200); C_DIM = glass(40, 64, 58); C_WHITE = glass(255, 255, 255); C_INK = glass(214, 228, 222); C_SOFT = glass(140, 166, 158); C_RULE = glass(26, 52, 46);
+  static const int P[5][3] = {{91, 143, 240}, {232, 112, 60}, {230, 245, 200}, {240, 120, 200}, {95, 211, 166}};
+  for (int c = 0; c < 5; c++) for (int k = 0; k < 64; k++) { int f = 90 + k * 165 / 63; SHADE[c][k] = glass(P[c][0] * f / 255, P[c][1] * f / 255, P[c][2] * f / 255); } }
+FONT_HERE
+static const char EXTRA_CH[] = "^;_[]|";
+static const uint8_t EXTRA[6][7] = {{4, 10, 17, 0, 0, 0, 0}, {0, 12, 12, 0, 12, 4, 8}, {0, 0, 0, 0, 0, 0, 31}, {14, 8, 8, 8, 8, 8, 14}, {14, 2, 2, 2, 2, 2, 14}, {4, 4, 4, 4, 4, 4, 4}};
+static const uint8_t *GROW[128];
+static void grow_face(void) { for (int i = 0; FACE_CH[i]; i++) GROW[(uint8_t)FACE_CH[i]] = FACE[i]; for (int i = 0; EXTRA_CH[i]; i++) GROW[(uint8_t)EXTRA_CH[i]] = EXTRA[i]; for (int c = 'a'; c <= 'z'; c++) GROW[c] = GROW[c - 32]; }
+static uint16_t *OB; static int band_y0;
+static void rect(int x0, int y0, int w, int h, uint16_t c) {
+  int ya = y0 > band_y0 ? y0 : band_y0, yb = y0 + h < band_y0 + TH ? y0 + h : band_y0 + TH; int xa = x0 < 0 ? 0 : x0, xb = x0 + w > SW ? SW : x0 + w;
+  for (int y = ya; y < yb; y++) { uint16_t *o = OB + (y - band_y0) * SW; for (int x = xa; x < xb; x++) o[x] = c; } }
+#define NTXT 22
+static Txt TXS[NTXT]; static int ntx;
+static void say(int x, int y, uint16_t c, const char *fmt, ...) { if (ntx >= NTXT) return; Txt *t = &TXS[ntx++]; t->x = (int16_t)x; t->y = (int16_t)y; t->c = c;
+  va_list ap; va_start(ap, fmt); vsnprintf(t->s, sizeof t->s, fmt, ap); va_end(ap);
+#ifdef DESK
+  if (t->x + 6 * (int)strlen(t->s) - 1 > SW - 2) fprintf(stderr, "WIDE %d: %s\n", (int)strlen(t->s), t->s);
+#endif
+}
+static void draw_text(const Txt *t) { if (t->y > band_y0 + TH || t->y + 7 <= band_y0) return;
+  for (int i = 0, x = t->x; t->s[i]; i++, x += 6) { const uint8_t *g = GROW[(uint8_t)t->s[i] & 127]; if (!g) continue;
+    for (int r = 0; r < 7; r++) { int y = t->y + r; if (y < band_y0 || y >= band_y0 + TH) continue; uint16_t *o = OB + (y - band_y0) * SW;
+      for (int b = 0; b < 5; b++) if ((g[r] >> (4 - b)) & 1) { int xx = x + b; if (xx >= 0 && xx < SW) o[xx] = t->c; } } } }
+
+// ================================================================ the machine (core.h): exact no-pass relaxation and the picture's readings
+CORE_HERE
+
+// ---------------------------------------------------------------- views: the fewest crossings over 220 whole-number directions, a few tried each frame
+static int64_t VU[KMAX], VV[KMAX];
+static void view_basis(int a, int b, int c, int64_t *u, int64_t *v) { if (!a && !b) { u[0] = 1; u[1] = 0; u[2] = 0; v[0] = 0; v[1] = 1; v[2] = 0; return; }
+  u[0] = b; u[1] = -a; u[2] = 0; v[0] = (int64_t)a * c; v[1] = (int64_t)b * c; v[2] = -((int64_t)a * a + (int64_t)b * b); }
+static int crossings_dir(int a, int b, int c) {
+  int64_t u[3], v[3]; view_basis(a, b, c, u, v);
+  for (int i = 0; i < kn; i++) { VU[i] = u[0] * X[i] + u[1] * Y[i] + u[2] * Z[i]; VV[i] = v[0] * X[i] + v[1] * Y[i] + v[2] * Z[i]; }
+  int n = 0;
+  for (int i = 0; i < kn; i++) { int i1 = nx(i); for (int j = i + 2; j < kn; j++) { int j1 = nx(j); if (j1 == i) continue;
+    int64_t o1 = orient2(VU[i], VV[i], VU[i1], VV[i1], VU[j], VV[j]), o2 = orient2(VU[i], VV[i], VU[i1], VV[i1], VU[j1], VV[j1]); if ((o1 > 0 && o2 > 0) || (o1 < 0 && o2 < 0)) continue;
+    int64_t o3 = orient2(VU[j], VV[j], VU[j1], VV[j1], VU[i], VV[i]), o4 = orient2(VU[j], VV[j], VU[j1], VV[j1], VU[i1], VV[i1]); if ((o3 > 0 && o4 > 0) || (o3 < 0 && o4 < 0)) continue;
+    if (!o1 && !o2) continue; if (!o1 || !o2 || !o3 || !o4) { n += 1000; continue; }       // touching: not a clean view
+    n++; } }
+  return n; }
+#define NDIRS_MAX 420
+static int8_t DIRS[NDIRS_MAX][3]; static int ndirs, dir_i, best_n, best_a, best_b, best_c, best_round_n;
+static void grow_dirs(void) { ndirs = 0; for (int a = -4; a <= 4; a++) for (int b = -4; b <= 4; b++) for (int c = 0; c <= 4; c++) { if (!a && !b && !c) continue; if (c == 0 && (b < 0 || (b == 0 && a < 0))) continue;
+    int g = a < 0 ? -a : a, h = b < 0 ? -b : b; while (h) { int t = g % h; g = h; h = t; } h = c; while (h) { int t = g % h; g = h; h = t; } if (g != 1 || ndirs >= NDIRS_MAX) continue;   // one per line through the centre
+    DIRS[ndirs][0] = (int8_t)a; DIRS[ndirs][1] = (int8_t)b; DIRS[ndirs][2] = (int8_t)c; ndirs++; } }
+static int round_best;
+static void views_step(int k) { for (int q = 0; q < k; q++) { int a = DIRS[dir_i][0], b = DIRS[dir_i][1], c = DIRS[dir_i][2]; int n = crossings_dir(a, b, c);
+    if (n < round_best) { round_best = n; if (n <= best_n) { best_n = n; best_a = a; best_b = b; best_c = c; } }
+    if (++dir_i >= ndirs) { dir_i = 0; best_round_n = round_best; best_n = round_best; round_best = 1 << 30; } } }
+
+// ================================================================ the scenes
+enum { S_TREFOIL, S_EIGHT, S_FAKE, S_GOERITZ, S_FOURD, NS };
+static const int SC_KNOT[NS] = {0, 2, 1, 3, 0};             // index into KNOTS: TREFOIL, FAKE TREFOIL, FIGURE EIGHT, GOERITZ, THISTLETHWAITE
+static int show_best;
+static const int SC_ITERS[NS] = {900, 900, 1400, 3200, 1400};
+static int scene, sc_it, sc_hold, held, ghost = 1, iters_per_frame = 2; static uint32_t frame_n;
+static int det0, ncr0, nudged, nudge_refused, solved_at, passed_at_change, det_changed_at; static int lamp[4];
+static int32_t dscale = 1, dcx, dcy;                          // the glass's own fit (display only)
+static void load_knot(int which) {
+  const KnotSrc *k = &KNOTS[which]; kn = k->n; for (int i = 0; i < kn; i++) { X[i] = k->pts[3 * i]; Y[i] = k->pts[3 * i + 1]; Z[i] = k->pts[3 * i + 2]; }
+  nudged = nudge_refused = 0;                                 // a one-unit nudge breaks exact coincidences in the picture; each nudge is a move, checked like any other
+  for (int i = 0; i < kn; i++) { int32_t x = X[i] + (i * 7 % 3) - 1, y = Y[i] + (i * 5 % 3) - 1; if (move_clear(i, x, y, Z[i])) { X[i] = x; Y[i] = y; nudged++; } else nudge_refused++; }
+  n_moves = n_refused = n_passed = 0; rng = 12345u + (uint32_t)which; }
+static void scene_begin(int s) {
+  scene = s; sc_it = 0; sc_hold = 0; pass_ok = s == S_FOURD; KT_CIRC = s == S_FOURD ? 24 : 0;
+#ifdef MUSUBI_PLANT
+  plant_on = s == S_TREFOIL; if (plant_on) KT_CIRC = 24;
+#endif
+ CIRC = CIRCLE120; pass_at = -1; pass_seen = 0; load_knot(SC_KNOT[s]);
+  read_invariants(); det0 = det_val; ncr0 = ncr; solved_at = -1; det_changed_at = -1;
+  dir_i = 0; best_n = 1 << 30; round_best = 1 << 30; best_round_n = -1; best_a = 0; best_b = 0; best_c = 1; }
+static void scene_frame(void) {
+  if (sc_it < SC_ITERS[scene]) { for (int k = 0; k < iters_per_frame && sc_it < SC_ITERS[scene]; k++, sc_it++) { HEAT = sc_it < SC_ITERS[scene] * 3 / 4 ? 32 : 0; relax(); } }
+  else sc_hold++;
+  read_invariants();
+  if (scene == S_FOURD && det_ok && det_val != det0 && det_changed_at < 0) det_changed_at = sc_it;
+  views_step(scene == S_GOERITZ ? 3 : 4);
+  if ((scene == S_FAKE) && best_n == 0 && solved_at < 0) solved_at = sc_it;
+  if (scene == S_FOURD && best_n == 0 && solved_at < 0) solved_at = sc_it; }
+static int scene_done(void) { return sc_it >= SC_ITERS[scene] && sc_hold >= 120; }
+
+// ================================================================ the glass: the knot as a tube with gaps at the crossings, coloured by its arcs
+#define KY0 14
+#define KY1 172
+static int16_t ZB[SW * TH];
+typedef struct { int32_t x0, y0, x1, y1, z; uint8_t c; } Seg;     // screen sixteenths, depth in px
+static Seg SG[KMAX];
+static int32_t PX[KMAX], PY[KMAX], PZ[KMAX];
+static void fit_display(void) {
+  show_best = (scene == S_FAKE || scene == S_FOURD) && solved_at >= 0 && best_n == 0;
+  if (show_best) { int64_t u[3], v[3]; view_basis(best_a, best_b, best_c, u, v); int32_t ul = isqrt32u((uint32_t)(u[0] * u[0] + u[1] * u[1] + u[2] * u[2])), vl = isqrt32u((uint32_t)(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])), dl = isqrt32u((uint32_t)(best_a * best_a + best_b * best_b + best_c * best_c));
+    if (!ul) ul = 1; if (!vl) vl = 1; if (!dl) dl = 1;
+    for (int i = 0; i < kn; i++) { PX[i] = (int32_t)((u[0] * X[i] + u[1] * Y[i] + u[2] * Z[i]) / ul); PY[i] = (int32_t)((v[0] * X[i] + v[1] * Y[i] + v[2] * Z[i]) / vl); PZ[i] = (int32_t)(((int64_t)best_a * X[i] + (int64_t)best_b * Y[i] + (int64_t)best_c * Z[i]) / dl); } }
+  else for (int i = 0; i < kn; i++) { PX[i] = X[i]; PY[i] = Y[i]; PZ[i] = Z[i]; }
+  int32_t lo_x = 1 << 30, hi_x = -(1 << 30), lo_y = 1 << 30, hi_y = -(1 << 30);
+  for (int i = 0; i < kn; i++) { if (PX[i] < lo_x) lo_x = PX[i]; if (PX[i] > hi_x) hi_x = PX[i]; if (PY[i] < lo_y) lo_y = PY[i]; if (PY[i] > hi_y) hi_y = PY[i]; }
+  int32_t w = hi_x - lo_x + 1, h = hi_y - lo_y + 1, s1 = w * 16 / 296, s2 = h * 16 / (KY1 - KY0 - 12), s = s1 > s2 ? s1 : s2; if (s < 1) s = 1;
+  dscale = dscale + (s - dscale) / 4 + (s > dscale ? 1 : s < dscale ? -1 : 0); if (dscale < 1) dscale = 1; dcx = (lo_x + hi_x) / 2; dcy = (lo_y + hi_y) / 2;
+  int32_t zlo = 1 << 30, zhi = -(1 << 30); for (int i = 0; i < kn; i++) { if (PZ[i] < zlo) zlo = PZ[i]; if (PZ[i] > zhi) zhi = PZ[i]; } int32_t zr = zhi - zlo + 1;
+  if (zr < 6400) { zlo -= (6400 - zr) / 2; zr = 6400; }       // a nearly flat curve keeps nearly one shade (so its own halos do not cut it)
+  for (int i = 0; i < kn; i++) { int j = nx(i); Seg *g = &SG[i];
+    g->x0 = 160 * 16 + (PX[i] - dcx) * 256 / dscale; g->y0 = ((KY0 + KY1) / 2) * 16 + (PY[i] - dcy) * 256 / dscale; g->x1 = 160 * 16 + (PX[j] - dcx) * 256 / dscale; g->y1 = ((KY0 + KY1) / 2) * 16 + (PY[j] - dcy) * 256 / dscale;
+    g->z = (int32_t)(((int64_t)(PZ[i] + PZ[j]) / 2 - zlo) * 63 / zr); g->c = (uint8_t)(scene == S_GOERITZ || col_p == 0 ? 0 : seg_col[i] % 5); } }
+static void knot_band(void) {
+  for (int k = 0; k < SW * TH; k++) ZB[k] = -32768;
+  for (int s = 0; s < kn; s++) { const Seg *g = &SG[s];
+    int32_t ya = (g->y0 < g->y1 ? g->y0 : g->y1) / 16 - 5, yb = (g->y0 > g->y1 ? g->y0 : g->y1) / 16 + 5; if (yb < band_y0 || ya >= band_y0 + TH) continue;
+    int32_t xa = (g->x0 < g->x1 ? g->x0 : g->x1) / 16 - 5, xb = (g->x0 > g->x1 ? g->x0 : g->x1) / 16 + 5;
+    int32_t dx = g->x1 - g->x0, dy = g->y1 - g->y0; int64_t l2 = (int64_t)dx * dx + (int64_t)dy * dy;
+    int y0 = ya < band_y0 ? band_y0 : ya, y1 = yb >= band_y0 + TH ? band_y0 + TH - 1 : yb; if (y0 < KY0) y0 = KY0; if (y1 >= KY1) y1 = KY1 - 1;
+    for (int y = y0; y <= y1; y++) { uint16_t *o = OB + (y - band_y0) * SW; int16_t *zb = ZB + (y - band_y0) * SW;
+      for (int x = xa < 0 ? 0 : xa; x <= xb && x < SW; x++) { int32_t px = x * 16 + 8 - g->x0, py = y * 16 + 8 - g->y0; int64_t t = l2 ? ((int64_t)px * dx + (int64_t)py * dy) : 0; if (t < 0) t = 0; if (t > l2) t = l2;
+        int32_t ex = px - (int32_t)(l2 ? dx * t / l2 : 0), ey = py - (int32_t)(l2 ? dy * t / l2 : 0); int32_t d2 = ex * ex + ey * ey;
+        if (d2 < 36 * 16 * 16 / 4 * 4 / 4 * 4 / 4) { }
+        if (d2 < 5 * 5 * 256) {                               // within the halo
+          int16_t depth = (int16_t)(d2 < 2 * 2 * 256 + 128 ? g->z * 4 : g->z * 4 - 24);
+          if (depth > zb[x]) { zb[x] = depth; o[x] = d2 < 2 * 2 * 256 + 128 ? SHADE[g->c][g->z] : C_GROUND; } } } } } }
+// the best view, small: thin lines in the corner, the exact projection scaled to fit
+#define IX 236
+#define IY 16
+#define IW 80
+#define IH 56
+static int16_t IVX[KMAX], IVY[KMAX];
+static void fit_inset(void) { int64_t u[3], v[3]; view_basis(best_a, best_b, best_c, u, v); int64_t lu = 1LL << 62, hu = -(1LL << 62), lv = 1LL << 62, hv = -(1LL << 62);
+  for (int i = 0; i < kn; i++) { VU[i] = u[0] * X[i] + u[1] * Y[i] + u[2] * Z[i]; VV[i] = v[0] * X[i] + v[1] * Y[i] + v[2] * Z[i]; if (VU[i] < lu) lu = VU[i]; if (VU[i] > hu) hu = VU[i]; if (VV[i] < lv) lv = VV[i]; if (VV[i] > hv) hv = VV[i]; }
+  int64_t w = hu - lu + 1, h = hv - lv + 1; for (int i = 0; i < kn; i++) { IVX[i] = (int16_t)(IX + 4 + (VU[i] - lu) * (IW - 8) / w); IVY[i] = (int16_t)(IY + 4 + (VV[i] - lv) * (IH - 8) / h); } }
+static void inset_band(void) { if (band_y0 + TH <= IY || band_y0 >= IY + IH) return;
+  rect(IX, IY, IW, IH, C_DEEP);
+  for (int i = 0; i < kn; i++) { int j = nx(i); int x0 = IVX[i], y0 = IVY[i], x1 = IVX[j], y1 = IVY[j]; int n = (x1 > x0 ? x1 - x0 : x0 - x1) + (y1 > y0 ? y1 - y0 : y0 - y1) + 1;
+    for (int k = 0; k <= n; k++) { int x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n; if (y >= band_y0 && y < band_y0 + TH && x >= 0 && x < SW) OB[(y - band_y0) * SW + x] = best_n == 0 ? C_OK : C_INK; } } }
+static void strip_band(void) {
+  rect(0, 228, SW, 12, C_DEEP);
+  for (int i = 0; i < NS; i++) rect(6 + i * 14, 231, 10, 6, i == scene ? C_LIME : C_DIM);
+  if (held) rect(80, 231, 6, 6, C_WHITE);
+  for (int i = 0; i < 4; i++) { if (lamp[i] < 0) continue; uint16_t c = lamp[i] == 1 ? C_OK : lamp[i] == 0 ? C_BAD : C_DIM; rect(SW - 16 - (3 - i) * 16, 230, 12, 8, c); } }
+
+// ---------------------------------------------------------------- the words and numbers
+#define LY(i) (176 + 9 * (i))
+static void compose(void) {
+  ntx = 0; for (int i = 0; i < 4; i++) lamp[i] = -1;
+  const KnotSrc *k = &KNOTS[SC_KNOT[scene]];
+  int view_seen = best_round_n >= 0 || best_n < (1 << 30) / 2;
+  say(4, 2, C_LIME, "%s", scene == S_FOURD ? "TREFOIL, STRANDS ALLOWED TO PASS (AS IN 4D)" : scene == S_FAKE ? "A TREFOIL WITH ONE CROSSING CHANGED" : scene == S_GOERITZ ? "GOERITZ'S HARD UNKNOT (1934), 11 CROSSINGS" : k->name);
+  say(IX, IY + IH + 2, C_SOFT, "BEST VIEW %s", view_seen && best_n < 1000 ? C1((uint64_t)best_n) : "-");
+  const char *det_s = det_ok ? C1((uint64_t)det_val) : "-";
+  if (scene == S_TREFOIL || scene == S_EIGHT) {
+    say(4, LY(0), C_INK, "CROSSINGS SEEN %d   DETERMINANT |A(-1)| = %s", ncr, det_s);
+    say(4, LY(1), C_INK, "%d-COLOURINGS: %s  (ARCS: 2*OVER = IN + OUT MOD %d)", col_p, C1((uint64_t)col_count), col_p);
+    say(4, LY(2), C_SOFT, "THE PICTURE CHANGES; THESE NUMBERS NEVER DO.");
+    say(4, LY(3), C_SOFT, "MOVES %s, REFUSED (A STRAND IN THE WAY) %s", C1(n_moves), C1(n_refused));
+    say(4, LY(5), C_OK, "DETERMINANT %d, NOT 1: KNOTTED, BY AN INVARIANT.", det0);
+    lamp[0] = det_ok && det_val == det0; lamp[1] = col_count > col_p; }
+  else if (scene == S_FAKE) {
+    if (show_best) say(4, LY(0), C_INK, "CROSSINGS SEEN 0 (FROM ABOVE %d)   DETERMINANT %s", ncr, det_s); else say(4, LY(0), C_INK, "CROSSINGS SEEN %d   DETERMINANT %s (1 CANNOT DECIDE)", ncr, det_s);
+    say(4, LY(1), C_SOFT, "EVERY MOVE CHECKED: NO STRAND THROUGH ANOTHER");
+    say(4, LY(2), C_SOFT, "MOVES %s, REFUSED %s", C1(n_moves), C1(n_refused));
+    say(4, LY(3), C_SOFT, "SEARCHING %d DIRECTIONS FOR A VIEW WITH NONE", ndirs);
+    if (solved_at >= 0) { say(4, LY(4), C_INK, "TURNED TO LOOK ALONG (%d,%d,%d): NO CROSSINGS", best_a, best_b, best_c); say(4, LY(5), C_OK, "A WITNESS, NOT AN INVARIANT: THE UNKNOT."); }
+    else say(4, LY(5), C_DIM, "NOT YET SEEN WITHOUT CROSSINGS");
+    lamp[0] = det_ok && det_val == 1; lamp[1] = solved_at >= 0 ? 1 : 2; }
+  else if (scene == S_GOERITZ) {
+    say(4, LY(0), C_INK, "CROSSINGS SEEN %d (DIAGRAM %d)   DETERMINANT %s", ncr, k->crossings, det_s);
+    say(4, LY(1), C_SOFT, "HARD: ITS DIAGRAM MUST GROW BEFORE IT SHRINKS");
+    say(4, LY(2), C_SOFT, "MOVES %s, REFUSED %s", C1(n_moves), C1(n_refused));
+    say(4, LY(3), C_INK, "FEWEST CROSSINGS FROM ANY OF %d VIEWS: %s", ndirs, view_seen && best_n < 1000 ? C1((uint64_t)best_n) : "-");
+    say(4, LY(4), C_SOFT, "A FLOW THAT ONLY GOES DOWNHILL STALLS HERE TOO:");
+    say(4, LY(5), C_FL, "NOT UNTIED HERE. HARD IS NOT ONLY IN THE DIAGRAM.");
+    lamp[0] = det_ok && det_val == 1; lamp[1] = 2; }
+  else {
+    say(4, LY(0), C_INK, "CROSSINGS SEEN %d   DETERMINANT %s (WAS %d)", ncr, det_s, det0);
+    say(4, LY(1), C_SOFT, "PULLED TO A CIRCLE. PASSES ALLOWED: %s", C1(n_passed));
+    say(4, LY(2), C_SOFT, "A PASS IS A CROSSING CHANGE; IN 4D, NO MEETING");
+    if (det_changed_at >= 0) say(4, LY(3), C_BAD, "DETERMINANT CHANGED AT MOVE %s: A NEW KNOT", C1((uint64_t)det_changed_at));
+    if (solved_at >= 0) say(4, LY(4), C_FL, "NOW SEEN WITH 0 CROSSINGS: UNTIED BY PASSING");
+    say(4, LY(5), C_INK, "KNOTTED IS (CURVE, SPACE, NO PASSING), NOT CURVE.");
+    lamp[0] = det_changed_at >= 0 ? 0 : 1; lamp[1] = solved_at >= 0 ? 0 : 2; }
+  if (!det_ok) lamp[3] = 2; }
+
+// ---------------------------------------------------------------- hands (board only)
+#ifdef ON_BOARD
+static int pa, pb, pc, pp;
+static void hands(void) { int a = !digitalRead(PIN_A), b = !digitalRead(PIN_B), c = !digitalRead(PIN_C), p = !digitalRead(PIN_JSW);
+  if (a && !pa) { ghost = 0; scene_begin((scene + 1) % NS); }
+  if (b && !pb) { pass_ok = !pass_ok; }                       // let strands pass (or not) in any scene
+  if (c && !pc) held = !held;
+  if (p && !pp) scene_begin(scene);
+  pa = a; pb = b; pc = c; pp = p; }
+#endif
+
+// ---------------------------------------------------------------- the frame
+static uint16_t *RB[2]; static uint32_t wire_print, f_tiles, c_world, c_draw, slot_n;
+#ifdef DESK
+static uint16_t SHOWN[NTY][SW * TH];
+#endif
+static void FAST send_band(int b, uint16_t *rb) {
+#ifndef ON_BOARD
+  uint32_t h = 0x811c9dc5u; const uint32_t *q = (const uint32_t *)rb; for (int k = 0; k < SW * TH / 2; k++) { h = (h ^ q[k]) * 0x01000193u; h ^= h >> 15; }
+  wire_print = (wire_print ^ h) * 0x01000193u;
+#endif
+#ifdef DESK
+  memcpy(SHOWN[b], rb, sizeof SHOWN[b]);
+#endif
+  window(0, SW - 1, b * TH, b * TH + TH - 1); pix(rb, SW * TH * 2); f_tiles++; }
+static void pass_band(void) { if (pass_seen <= 0 || pass_at < 0 || pass_at >= kn) return; const Seg *g = &SG[pass_at]; int x = g->x0 / 16, y = g->y0 / 16;
+  for (int r = 6; r <= 7; r++) for (int a = -r; a <= r; a++) { int pts[4][2] = {{x + a, y - r}, {x + a, y + r}, {x - r, y + a}, {x + r, y + a}};
+    for (int q = 0; q < 4; q++) { int px = pts[q][0], py = pts[q][1]; if (py >= band_y0 && py < band_y0 + TH && px >= 0 && px < SW && py >= KY0 && py < KY1) OB[(py - band_y0) * SW + px] = C_BAD; } } }
+static void band(void) { for (int k = 0; k < SW * TH; k++) OB[k] = C_GROUND; knot_band(); pass_band(); inset_band(); for (int i = 0; i < ntx; i++) draw_text(&TXS[i]); if (band_y0 + TH > 228) strip_band(); }
+void frame(void) {
+  uint32_t c0 = cyc(); f_bytes = 0; f_tiles = 0;
+#ifdef ON_BOARD
+  hands();
+#endif
+  if (!held) { scene_frame(); if (pass_seen > 0) pass_seen--; }
+  if (scene_done() && !held && ghost) scene_begin((scene + 1) % NS);
+  compose(); fit_display(); fit_inset();
+  uint32_t c1 = cyc(); wire_print = 0x811c9dc5u;
+  for (int b = 0; b < NTY; b++) { band_y0 = b * TH; int s = (int)(slot_n++ & 1); OB = RB[s]; m_wait(s); band(); send_band(b, OB); m_fence(s); }
+  uint32_t c2 = cyc(); c_world = c1 - c0; c_draw = c2 - c1; frame_n++; }
+static uint32_t glass_print(void) { return wire_print; }
+static void say_line(char *b, int n) { snprintf(b, n, "scene %d it %d n %d cross %d det %d ok %d col %d best %d moves %lu refused %lu passed %lu", scene, sc_it, kn, ncr, det_val, det_ok, col_count, best_n > 999999 ? -1 : best_n, (unsigned long)n_moves, (unsigned long)n_refused, (unsigned long)n_passed); }
+// boot: each knot as loaded (after its checked nudge), read from its own polygon
+static char checks_line[300];
+static void boot_checks(void) { int k = 0; k += snprintf(checks_line + k, sizeof checks_line - k, "CHECKS");
+  for (int w = 0; w < 5; w++) { load_knot(w); read_invariants(); k += snprintf(checks_line + k, sizeof checks_line - k, " %s:%d/%d/%d", KNOTS[w].name, ncr, det_ok ? det_val : -1, nudge_refused); } }
+#ifdef DESK
+static uint32_t desk_expected_print(void) { uint32_t h = 0x811c9dc5u;
+  for (int b = 0; b < NTY; b++) for (int k = 0; k < SW * TH; k++) { uint16_t v = SHOWN[b][k]; v = (uint16_t)((v >> 8) | (v << 8)); h = (h ^ (v & 255)) * 0x01000193u; h = (h ^ (v >> 8)) * 0x01000193u; } return h; }
+static void desk_line(void) { char b[200]; say_line(b, sizeof b); printf("%s", b); }
+static void desk_books(void) { printf("%s\n", checks_line); }
+#endif
+void setup(void) {
+#if !defined(DESK) && FRAMES > 0
+  Serial0.begin(921600);
+#elif defined(ON_BOARD)
+  Serial.begin(115200); delay(300);
+#endif
+  STAGE("MUSUBI 1 boot\n");
+  for (int i = 0; i < 2; i++) RB[i] = (uint16_t *)HEAP_DMA(SW * TH * 2);
+  grow_colours(); grow_face(); grow_dirs(); boot_checks(); STAGE("%s\n", checks_line);
+#ifdef ON_BOARD
+  pinMode(PIN_A, INPUT_PULLUP); pinMode(PIN_B, INPUT_PULLUP); pinMode(PIN_C, INPUT_PULLUP); pinMode(PIN_JSW, INPUT_PULLUP);
+#endif
+  panel_begin(); scene_begin(S_TREFOIL); }
+#ifndef DESK
+static uint32_t rep_n, rep_sum, rep_max, last_us;
+void loop(void) {
+#if FRAMES == 0 && !defined(MOUTH_FIFO)
+  uint32_t now = micros(), us = last_us ? now - last_us : 0; last_us = now;
+#endif
+  frame();
+#if FRAMES > 0
+  { char b[200]; say_line(b, sizeof b); Serial0.printf("F %u glass %08x world %u draw %u bytes %u %s\n", (unsigned)frame_n, (unsigned)glass_print(), (unsigned)c_world, (unsigned)c_draw, (unsigned)f_bytes, b); }
+  if (frame_n >= FRAMES) { m_wait_all(); Serial0.printf("%s\n", checks_line); Serial0.printf("STACK free %u words\n", (unsigned)uxTaskGetStackHighWaterMark(NULL)); Serial0.printf("HEAP free %u\n", (unsigned)ESP.getFreeHeap()); Serial0.printf("DONE\n"); while (1) delay(1000); }
+#elif defined(ON_BOARD)
+  if (us) { rep_sum += us; if (us > rep_max) rep_max = us; }
+  if (++rep_n >= 100) { Serial.printf("MUSUBI REAL frame avg %u us worst %u us | scene %d crossings %d det %d best view %d\n", (unsigned)(rep_sum / rep_n), (unsigned)rep_max, scene, ncr, det_val, best_n); rep_n = 0; rep_sum = 0; rep_max = 0; }
+#endif
+}
+#endif

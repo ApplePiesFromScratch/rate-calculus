@@ -1,0 +1,9 @@
+# sort [-r] [file]: lines in order (numbers before words). -r: the other way.
+let r = 0
+let f = ""
+for a in args { if a == "-r" { r = 1 } else { f = a } }
+let src = []
+if f == "" { src = lines() } else { src = lines(read(f)) }
+let s = sort(src)
+if r { s = rev(s) }
+for l in s { echo $l }

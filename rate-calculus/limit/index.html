@@ -443,8 +443,8 @@ const RC = (() => {
     const merge = (b, a) => { const list = (byLetter.get(b) || []).filter(q => !q.dead), f = v => (v === b ? a : v);
       for (const q of list) table.delete(K(q[0], q[1], q[2]));
       const keep = byLetter.get(a) || []; byLetter.set(a, keep); byLetter.delete(b);
-      for (const q of list) { work++; for (let i = 0; i < 4; i++) q[i] = f(q[i]); const k = K(q[0], q[1], q[2]);
-        if (table.has(k)) { q.dead = true; continue; } table.set(k, q[3]); keep.push(q); } };
+      for (const q of list) { work++; const had = q.includes(a); for (let i = 0; i < 4; i++) q[i] = f(q[i]); const k = K(q[0], q[1], q[2]);
+        if (table.has(k)) { q.dead = true; continue; } table.set(k, q[3]); if (!had) keep.push(q); } };
     rebuild(); let tests = 0; const letters = [...new Set(L.flat())].sort((a, b) => a - b);
     for (const b of letters.slice().reverse()) { if (rep.has(b)) continue;
       for (const a of letters) { if (a >= b || rep.has(a) || colour[a] !== colour[b]) continue; tests++;
@@ -494,13 +494,13 @@ function paintFlow(c, b, dark) {
   for (let y = 0; y < b.H; y++) for (let x = 0; x < b.W; x++) {
     const e = Math.max(0, (b.w[y * b.W + x] - avg) / hi), t = Math.sqrt(e);
     const r = dark ? 0 + t * 230 : 238 - t * 238, gg = dark ? 47 + t * 198 : 244 - t * 174, bl = dark ? 40 + t * 160 : 240 - t * 180;
-    g.fillStyle = `rgb(${r | 0},${gg | 0},${bl | 0})`; g.fillRect(Math.floor(x * cw), Math.floor((b.H - 1 - y) * ch), Math.ceil(cw), Math.ceil(ch));
+    g.fillStyle = `rgb(${r | 0},${gg | 0},${bl | 0})`; g.fillRect(Math.floor(x * cw), Math.floor(y * ch), Math.ceil(cw), Math.ceil(ch));
   }
   // rate marks on a coarse lattice: one short line per block, length by rate
   const step = Math.max(1, Math.round(b.W / 24)); g.strokeStyle = dark ? "rgba(230,245,200,.55)" : "rgba(0,70,60,.55)"; g.lineWidth = dpr;
   let mm = 1; for (let i = 0; i < b.N; i++) mm = Math.max(mm, Math.hypot(b.mx[i], b.my[i]) / b.s[i]);
-  for (let y = step >> 1; y < b.H; y += step) for (let x = step >> 1; x < b.W; x += step) { const i = y * b.W + x, vx = b.mx[i] / b.s[i] / mm, vy = b.my[i] / b.s[i] / mm, cx = (x + .5) * cw, cy = (b.H - 1 - y + .5) * ch, L = step * cw * .9;
-    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + vx * L, cy - vy * L); g.stroke(); }
+  for (let y = step >> 1; y < b.H; y += step) for (let x = step >> 1; x < b.W; x += step) { const i = y * b.W + x, vx = b.mx[i] / b.s[i] / mm, vy = b.my[i] / b.s[i] / mm, cx = (x + .5) * cw, cy = (y + .5) * ch, L = step * cw * .9;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + vx * L, cy + vy * L); g.stroke(); }
 }
 const booksItems = (b, err) => { const k = b.books(), r = b.inRange(); return [["Stuff booked", k.stuff ? "exact" : "off", k.stuff], ["Warmth booked", k.warmth ? "exact" : "off", k.warmth], ["Rate x booked", k.momx ? "exact" : "off", k.momx], ["Rate y booked", k.momy ? "exact" : "off", k.momy], ["In range", r ? "yes" : "no", r], ["Latch", fmt(b.latches), err ? false : null, err || ""]]; };
 

@@ -58,6 +58,71 @@ if node and os.path.isdir(os.path.join(REPO, "limit")):
         print(out)
 else:
     print("limit bench: SKIPPED (no node found). Not a pass.")
+gpp = shutil.which("g++")
+if gpp and node:
+    code, out = run(["bash", "esp32c3/miseru/tools/check_miseru.sh", "desk"])
+    print("MISERU desk: " + " / ".join(out.strip().splitlines()[-3:])); results.append(("MISERU desk", code == 0))
+    if code:
+        print(out)
+else:
+    print("MISERU desk: SKIPPED (needs g++ and node). Not a pass.")
+if gpp and node:
+    code, out = run(["bash", "esp32c3/kagiri/tools/check_kagiri.sh", "desk"])
+    print("KAGIRI desk: " + " / ".join(out.strip().splitlines()[-4:])); results.append(("KAGIRI desk", code == 0))
+    if code:
+        print(out)
+else:
+    print("KAGIRI desk: SKIPPED (needs g++). Not a pass.")
+if gpp:
+    code, out = run(["bash", "esp32c3/musubi/tools/check_musubi.sh", "desk"])
+    print("MUSUBI desk: " + " / ".join(l for l in out.strip().splitlines() if l.startswith(("PASS", "FAIL", "planted")))[-300:]); results.append(("MUSUBI desk", code == 0))
+    if code:
+        print(out)
+else:
+    print("MUSUBI desk: SKIPPED (needs g++). Not a pass.")
+if gpp:
+    code, out = run(["bash", "esp32c3/modosu/tools/check_modosu.sh", "desk"])
+    print("MODOSU desk: " + " / ".join(l[:90] for l in out.strip().splitlines() if l.startswith(("rule, out 3000", "CHECKS", "planted")))); results.append(("MODOSU desk", code == 0))
+    if code:
+        print(out)
+    code, out = run(["bash", "esp32c3/sugata/tools/check_sugata.sh", "desk"])
+    print("SUGATA desk: " + " / ".join(l[:90] for l in out.strip().splitlines() if l.startswith(("gap signs", "joint space", "  followed", "planted")))); results.append(("SUGATA desk", code == 0))
+    if code:
+        print(out)
+    code, out = run(["bash", "uno/modosu/tools/check_modosu_uno.sh", "desk"])
+    print("MODOSU Uno desk: " + " / ".join(l[:90] for l in out.strip().splitlines() if l.startswith(("HOME", "planted")))); results.append(("MODOSU Uno desk", code == 0))
+    if code:
+        print(out)
+    code, out = run(["bash", "uno/kiku/tools/check_kiku.sh", "desk"])
+    print("KIKU desk: " + " / ".join(l[:90] for l in out.strip().splitlines() if l.startswith(("  the true", "  every move", "planted")))); results.append(("KIKU desk", code == 0))
+    if code:
+        print(out)
+    code, out = run(["bash", "uno/ukabu/tools/check_ukabu.sh", "desk"])
+    print("UKABU desk: " + " / ".join(l[:90] for l in out.strip().splitlines() if l.startswith(("tables", "planted")))); results.append(("UKABU desk", code == 0))
+    if code:
+        print(out)
+    code, out = run(["bash", "-c", "gcc -DDESK -x c esp32s3/kehai/tools/ear_test.c -o /tmp/kehai_ear_test && /tmp/kehai_ear_test"])
+    print("KEHAI frame reader: " + out.strip().splitlines()[-1]); results.append(("KEHAI desk", code == 0))
+    if code:
+        print(out)
+    code, out = run(["bash", "-c", "gcc -O2 esp32s3/mitsumeru/tools/gaze_test.c -o /tmp/gaze_test -lm && /tmp/gaze_test | tail -1 && gcc -O2 -DGAZE_PLANT esp32s3/mitsumeru/tools/gaze_test.c -o /tmp/gaze_plant -lm && ! /tmp/gaze_plant > /dev/null && echo 'planted fault (turns away): caught'"])
+    print("MITSUMERU gaze rule: " + " / ".join(out.strip().splitlines()[-2:])); results.append(("MITSUMERU desk", code == 0))
+    if code:
+        print(out)
+    T = "esp32s3/hamon/tools"
+    code, out = run(["bash", "-c", f"cd {T} && gcc -O2 tank_test.c -o /tmp/hamon_tank -lm && /tmp/hamon_tank | tail -1 && gcc -O2 -DHAMON_PLANT tank_test.c -o /tmp/hamon_p1 -lm && ! /tmp/hamon_p1 > /dev/null && echo 'planted fault (spring looks back): caught' && gcc -O2 -DHAMON_CAL_PLANT tank_test.c -o /tmp/hamon_p2 -lm && ! /tmp/hamon_p2 > /dev/null && echo 'planted fault (touch axes swapped): caught'"])
+    print("HAMON tank rule: " + " / ".join(out.strip().splitlines()[-3:])); results.append(("HAMON desk", code == 0))
+    code, out = run(["bash", "-c", f"cd {T} && g++ -O2 -w -I mock bus_test.cpp -o /tmp/hamon_bus && /tmp/hamon_bus | tail -1 && g++ -O2 -w -DBUS_PLANT -I mock bus_test.cpp -o /tmp/hamon_bp && ! /tmp/hamon_bp > /dev/null && echo 'planted fault (pixel bytes swapped): caught'"])
+    print("HAMON bus (pretend panel): " + " / ".join(out.strip().splitlines()[-2:])); results.append(("HAMON bus desk", code == 0))
+    code, out = run(["bash", "esp32c3/kakeru/tools/check_kakeru.sh", "desk"])
+    print("KAKERU desk: " + " / ".join(l[:70] for l in out.strip().splitlines() if l.startswith(("core: ALL", "desk: PASS", "every line")) or "caught" in l)); results.append(("KAKERU desk", code == 0))
+    code, out = run(["bash", "esp32s3/yado/tools/check_yado.sh", "desk"])
+    n_caught = sum(1 for l in out.splitlines() if "planted fault caught" in l)
+    print(f"YADO desk: {'all checks pass' if code == 0 else 'FAIL'}; {n_caught} planted faults caught"); results.append(("YADO desk", code == 0))
+    if code:
+        print(out)
+else:
+    print("MODOSU, SUGATA, MODOSU Uno, KIKU desk: SKIPPED (needs g++). Not a pass.")
 LESSONS = [("L01_readings", "L01_readings.py"), ("L02_two_cuts", "L02_cuts.json"), ("L03_rules", "L03_rules.py"),
            ("L04_heading", "L04_heading.py"), ("L05_transfer", "L05_transfer.py"), ("L06_lever", "L06_lever.py"),
            ("L07_alphabet", "L07_alphabet.py"), ("L08_fluid", "L08_fluid.py"), ("L09_pattern", "L09_pattern.py"),

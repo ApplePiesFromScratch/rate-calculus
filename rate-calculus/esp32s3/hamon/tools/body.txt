@@ -1,0 +1,341 @@
+
+// ==== the board: an 8-bit parallel screen driven straight from the S3's GPIO registers ====
+// Pins: each label on the back of the shield goes to one GPIO. Every one is on the S3's LEFT header.
+#define PIN_D0   8          // LCD_D0..LCD_D7 -> GPIO 8, 9, 10, 11, 12, 13, 14, 15 (in order: one register write sets all eight)
+#define PIN_RD   4          // LCD_RD
+#define PIN_WR   5          // LCD_WR  (also a touch wire on most of these shields: needs an ADC pin, GPIO 5 is one)
+#define PIN_RS   6          // LCD_RS  (also a touch wire: GPIO 6 is an ADC pin)
+#define PIN_CS   7          // LCD_CS  (sometimes a touch wire: GPIO 7 is an ADC pin)
+#define PIN_RST  16         // LCD_RST
+#define PIN_BOOT 0          // the BOOT button: tap = next, hold = next view
+#define PIN_LED  48         // the RGB light (on some boards 38)
+#define M(p) (1UL << (p))
+#define DATA_MASK (0xFFUL << PIN_D0)
+#define HI(m) REG_WRITE(GPIO_OUT_W1TS_REG, (m))
+#define LO(m) REG_WRITE(GPIO_OUT_W1TC_REG, (m))
+
+static inline void bus8(uint8_t v) {               // one byte: data and WR low together, data set, WR high (the screen latches here)
+  LO(DATA_MASK | M(PIN_WR)); HI((uint32_t)v << PIN_D0); HI(M(PIN_WR));
+}
+static void cmd8(uint8_t c) { LO(M(PIN_RS)); bus8(c); HI(M(PIN_RS)); }
+static void cmd16(uint16_t c) { LO(M(PIN_RS)); bus8(c >> 8); bus8(c & 0xFF); HI(M(PIN_RS)); }
+#ifdef BUS_PLANT
+static void dat16(uint16_t d) { bus8(d & 0xFF); bus8(d >> 8); }   // planted fault: a pixel's two bytes in the wrong order
+#else
+static void dat16(uint16_t d) { bus8(d >> 8); bus8(d & 0xFF); }
+#endif
+static void reg16(uint16_t r, uint16_t d) { LO(M(PIN_CS)); cmd16(r); dat16(d); HI(M(PIN_CS)); }
+static void reg8(uint8_t r, uint8_t d) { LO(M(PIN_CS)); cmd8(r); bus8(d); HI(M(PIN_CS)); }
+static void pins_out(void) {
+  for (int i = 0; i < 8; i++) pinMode(PIN_D0 + i, OUTPUT);
+  pinMode(PIN_RD, OUTPUT); pinMode(PIN_WR, OUTPUT); pinMode(PIN_RS, OUTPUT); pinMode(PIN_CS, OUTPUT); pinMode(PIN_RST, OUTPUT);
+  HI(M(PIN_RD) | M(PIN_WR) | M(PIN_RS) | M(PIN_CS) | M(PIN_RST));
+}
+static uint16_t read_reg(uint16_t reg, int index) {  // after MCUFRIEND_kbv's readReg (David Prentice): cmd, then pairs of RD strobes
+  LO(M(PIN_CS)); cmd16(reg);
+  for (int i = 0; i < 8; i++) pinMode(PIN_D0 + i, INPUT);
+  delayMicroseconds(5);
+  uint16_t r = 0;
+  for (int k = 0; k <= index; k++) {
+    uint8_t b[2];
+    for (int j = 0; j < 2; j++) { LO(M(PIN_RD)); delayMicroseconds(2); b[j] = (REG_READ(GPIO_IN_REG) >> PIN_D0) & 0xFF; HI(M(PIN_RD)); delayMicroseconds(2); }
+    r = (uint16_t)(b[0] << 8 | b[1]);
+  }
+  HI(M(PIN_CS));
+  for (int i = 0; i < 8; i++) pinMode(PIN_D0 + i, OUTPUT);
+  return r;
+}
+static void lcd_reset(void) {
+  HI(M(PIN_RST)); delay(50); LO(M(PIN_RST)); delay(100); HI(M(PIN_RST)); delay(100);
+  reg16(0xB0, 0x0000);                               // as MCUFRIEND_kbv does: opens command access on a few chips, harmless on the rest
+}
+
+// ---- the controllers this shield has been sold with. Tables from MCUFRIEND_kbv 3.0.0 (David Prentice, BSD-style licence).
+enum { F_NONE, F_9341, F_7789, F_9325, F_9320, F_8230, F_8347, F_COUNT };
+static const char *FAM_NAME[F_COUNT] = {"unknown", "ILI9341", "ST7789", "ILI9325 / ST7781", "ILI9320 / SPFD5408", "UC8230", "HX8347-D/G/I"};
+#define DLY 0xFFFF            // in 16-bit tables: wait (next word = ms)
+#define DLY8 0x7F             // in 8-bit tables: wait (next byte = ms)
+static const uint8_t T9341[] = {
+  0xF6, 3, 0x01, 0x01, 0x00,  0xCF, 3, 0x00, 0x81, 0x30,  0xED, 4, 0x64, 0x03, 0x12, 0x81,  0xE8, 3, 0x85, 0x10, 0x78,
+  0xCB, 5, 0x39, 0x2C, 0x00, 0x34, 0x02,  0xF7, 1, 0x20,  0xEA, 2, 0x00, 0x00,  0xB0, 1, 0x00,  0xB1, 2, 0x00, 0x1B,
+  0xB4, 1, 0x00,  0xC0, 1, 0x21,  0xC1, 1, 0x11,  0xC5, 2, 0x3F, 0x3C,  0xC7, 1, 0xB5,  0xF2, 1, 0x00,  0x26, 1, 0x01,
+  0xE0, 15, 0x0f, 0x26, 0x24, 0x0b, 0x0e, 0x09, 0x54, 0xa8, 0x46, 0x0c, 0x17, 0x09, 0x0f, 0x07, 0x00,
+  0xE1, 15, 0x00, 0x19, 0x1b, 0x04, 0x10, 0x07, 0x2a, 0x47, 0x39, 0x03, 0x06, 0x06, 0x30, 0x38, 0x0f};
+static const uint8_t T7789[] = {
+  0xB2, 5, 0x0C, 0x0C, 0x00, 0x33, 0x33,  0xB7, 1, 0x35,  0xBB, 1, 0x2B,  0xC0, 1, 0x04,  0xC2, 2, 0x01, 0xFF,  0xC3, 1, 0x11,
+  0xC4, 1, 0x20,  0xC6, 1, 0x0F,  0xD0, 2, 0xA4, 0xA1,
+  0xE0, 14, 0xD0, 0x00, 0x05, 0x0E, 0x15, 0x0D, 0x37, 0x43, 0x47, 0x09, 0x15, 0x12, 0x16, 0x19,
+  0xE1, 14, 0xD0, 0x00, 0x05, 0x0D, 0x0C, 0x06, 0x2D, 0x44, 0x40, 0x0E, 0x1C, 0x18, 0x16, 0x19};
+static const uint16_t T9325[] = {
+  0x00E5, 0x78F0, 0x0001, 0x0100, 0x0002, 0x0200, 0x0003, 0x1030, 0x0004, 0x0000, 0x0005, 0x0000, 0x0008, 0x0207, 0x0009, 0x0000,
+  0x000A, 0x0000, 0x000C, 0x0000, 0x000D, 0x0000, 0x000F, 0x0000, 0x0010, 0x0000, 0x0011, 0x0007, 0x0012, 0x0000, 0x0013, 0x0000,
+  0x0007, 0x0001, DLY, 200, 0x0010, 0x1690, 0x0011, 0x0227, DLY, 50, 0x0012, 0x000D, DLY, 50, 0x0013, 0x1200, 0x0029, 0x000A,
+  0x002B, 0x000D, DLY, 50, 0x0020, 0x0000, 0x0021, 0x0000,
+  0x0030, 0x0000, 0x0031, 0x0404, 0x0032, 0x0003, 0x0035, 0x0405, 0x0036, 0x0808, 0x0037, 0x0407, 0x0038, 0x0303, 0x0039, 0x0707,
+  0x003C, 0x0504, 0x003D, 0x0808, 0x0060, 0x2700, 0x0061, 0x0001, 0x006A, 0x0000,
+  0x0080, 0x0000, 0x0081, 0x0000, 0x0082, 0x0000, 0x0083, 0x0000, 0x0084, 0x0000, 0x0085, 0x0000, 0x0090, 0x0010, 0x0092, 0x0000,
+  0x0007, 0x0133};
+static const uint16_t T9320[] = {
+  0x00e5, 0x8000, 0x0000, 0x0001, 0x0001, 0x0100, 0x0002, 0x0700, 0x0003, 0x1030, 0x0004, 0x0000, 0x0008, 0x0202, 0x0009, 0x0000,
+  0x000A, 0x0000, 0x000C, 0x0000, 0x000D, 0x0000, 0x000F, 0x0000, 0x0010, 0x0000, 0x0011, 0x0007, 0x0012, 0x0000, 0x0013, 0x0000,
+  DLY, 50, 0x0010, 0x17B0, 0x0011, 0x0007, DLY, 10, 0x0012, 0x013A, DLY, 10, 0x0013, 0x1A00, 0x0029, 0x000c, DLY, 10,
+  0x0030, 0x0000, 0x0031, 0x0505, 0x0032, 0x0004, 0x0035, 0x0006, 0x0036, 0x0707, 0x0037, 0x0105, 0x0038, 0x0002, 0x0039, 0x0707,
+  0x003C, 0x0704, 0x003D, 0x0807, 0x0060, 0xA700, 0x0061, 0x0001, 0x006A, 0x0000, 0x0021, 0x0000, 0x0020, 0x0000,
+  0x0080, 0x0000, 0x0081, 0x0000, 0x0082, 0x0000, 0x0083, 0x0000, 0x0084, 0x0000, 0x0085, 0x0000,
+  0x0090, 0x0010, 0x0092, 0x0000, 0x0093, 0x0003, 0x0095, 0x0110, 0x0097, 0x0000, 0x0098, 0x0000, 0x0007, 0x0173, DLY, 50};
+static const uint16_t T8230[] = {
+  DLY, 100, 0x0046, 0x0002, 0x0010, 0x1590, 0x0011, 0x0227, 0x0012, 0x80ff, 0x0013, 0x9c31, DLY, 10,
+  0x0002, 0x0300, 0x0003, 0x1030, 0x0060, 0xa700, 0x0061, 0x0001,
+  0x0030, 0x0303, 0x0031, 0x0303, 0x0032, 0x0303, 0x0033, 0x0300, 0x0034, 0x0003, 0x0035, 0x0303, 0x0036, 0x1400,
+  0x0037, 0x0303, 0x0038, 0x0303, 0x0039, 0x0303, 0x003a, 0x0300, 0x003b, 0x0003, 0x003c, 0x0303, 0x003d, 0x1400,
+  0x0020, 0x0000, 0x0021, 0x0000, 0x0080, 0x0000, 0x0081, 0x0000, 0x0082, 0x0000, 0x0083, 0x0000, 0x0084, 0x0000, 0x0085, 0x0000,
+  0x0092, 0x0200, 0x0093, 0x0303, 0x0090, 0x0010, 0x0000, 0x0001, DLY, 200, 0x0007, 0x0173};
+static const uint8_t T8347[] = {   // (first register, count, bytes): each byte goes to the next register up
+  0xEA, 2, 0x00, 0x20,  0xEC, 2, 0x0C, 0xC4,  0xE8, 1, 0x38,  0xE9, 1, 0x10,  0xF1, 1, 0x01,  0xF2, 1, 0x10,
+  0x40, 13, 0x01, 0x00, 0x00, 0x10, 0x0E, 0x24, 0x04, 0x50, 0x02, 0x13, 0x19, 0x19, 0x16,
+  0x50, 14, 0x1B, 0x31, 0x2F, 0x3F, 0x3F, 0x3E, 0x2F, 0x7B, 0x09, 0x06, 0x06, 0x0C, 0x1D, 0xCC,
+  0x1B, 1, 0x1B,  0x1A, 1, 0x01,  0x24, 1, 0x2F,  0x25, 1, 0x57,  0x23, 1, 0x88,  0x18, 1, 0x34,  0x19, 1, 0x01,  0x01, 1, 0x00,
+  0x1F, 1, 0x88, DLY8, 5,  0x1F, 1, 0x80, DLY8, 3,  0x1F, 1, 0x90, DLY8, 5,  0x1F, 1, 0xD0, DLY8, 5,
+  0x17, 1, 0x05,  0x36, 1, 0x00,  0x28, 1, 0x38, DLY8, 40,  0x28, 1, 0x3F,  0x16, 1, 0x18};
+
+static void run_mipi(const uint8_t *t, int n) {   // (command, count, bytes)
+  for (int i = 0; i < n;) { uint8_t c = t[i++], k = t[i++]; LO(M(PIN_CS)); cmd8(c); while (k--) bus8(t[i++]); HI(M(PIN_CS)); }
+}
+static void run_16(const uint16_t *t, int n) {
+  for (int i = 0; i < n; i += 2) { if (t[i] == DLY) delay(t[i + 1]); else reg16(t[i], t[i + 1]); }
+}
+static void run_8347(const uint8_t *t, int n) {
+  for (int i = 0; i < n;) { uint8_t r = t[i++], k = t[i++]; if (r == DLY8) { delay(k); continue; } while (k--) reg8(r++, t[i++]); }
+}
+static uint8_t fam;
+static void lcd_init(uint8_t f) {
+  fam = f; lcd_reset();
+  if (f == F_9341 || f == F_7789) {
+    LO(M(PIN_CS)); cmd8(0x01); HI(M(PIN_CS)); delay(150);                 // soft reset
+    LO(M(PIN_CS)); cmd8(0x28); cmd8(0x3A); bus8(0x55); HI(M(PIN_CS));      // display off, 16 bits a pixel
+    if (f == F_9341) run_mipi(T9341, sizeof T9341); else run_mipi(T7789, sizeof T7789);
+    LO(M(PIN_CS)); cmd8(0x36); bus8(0x08); cmd8(0x20); cmd8(0x11); HI(M(PIN_CS)); delay(150);   // native portrait, no invert, wake
+    LO(M(PIN_CS)); cmd8(0x29); HI(M(PIN_CS));
+  } else if (f == F_9325) run_16(T9325, sizeof T9325 / 2);
+  else if (f == F_9320) run_16(T9320, sizeof T9320 / 2);
+  else if (f == F_8230) run_16(T8230, sizeof T8230 / 2);
+  else if (f == F_8347) run_8347(T8347, sizeof T8347);
+}
+static void stream_begin(void) {                   // the whole panel, native portrait 240 x 320, then pixels
+  LO(M(PIN_CS));
+  if (fam == F_9341 || fam == F_7789) {
+    cmd8(0x2A); bus8(0); bus8(0); bus8(0); bus8(239); cmd8(0x2B); bus8(0); bus8(0); bus8(1); bus8(63); cmd8(0x2C);
+  } else if (fam == F_8347) {
+    static const uint8_t win[8] = {0, 0, 0, 239, 0, 0, 1, 63};
+    for (int i = 0; i < 8; i++) { cmd8(0x02 + i); bus8(win[i]); }
+    cmd8(0x22);
+  } else {
+    HI(M(PIN_CS));
+    reg16(0x50, 0); reg16(0x51, 239); reg16(0x52, 0); reg16(0x53, 319); reg16(0x20, 0); reg16(0x21, 0);
+    LO(M(PIN_CS)); cmd16(0x22);
+  }
+}
+static uint8_t id_family(uint16_t *seen) {         // read the chip's ID, as MCUFRIEND_kbv's readID does (the parts we need)
+  uint16_t r0 = read_reg(0x00, 0); seen[0] = r0;
+  if (r0 == 0x9325 || r0 == 0x9328 || r0 == 0x9331 || r0 == 0x9335 || r0 == 0x7783) return F_9325;
+  if (r0 == 0x9320 || r0 == 0x5408 || r0 == 0x1505) return F_9320;
+  if (r0 == 0x8230) return F_8230;
+  if (r0 == 0x4747 || r0 == 0x7575 || r0 == 0x9595 || r0 == 0x6767) return F_8347;
+  uint16_t d3 = read_reg(0xD3, 1); seen[1] = d3;
+  if ((d3 >> 8) == 0x93) return F_9341;
+  uint16_t r4 = read_reg(0x04, 1); seen[2] = r4;
+  if (r4 == 0x8552) return F_7789;
+  return F_NONE;
+}
+
+// ---- views: the panel may sit any way round, and some batches swap red and blue or invert. Hold BOOT to try the next.
+static uint8_t view;
+static uint16_t colbuf[240];
+static inline uint16_t view_colour(uint16_t c) {
+  if (view & 4) c = (uint16_t)((c >> 11) | (c & 0x07E0) | (c << 11));
+  if (view & 8) c = (uint16_t)~c;
+  return c;
+}
+static void push_frame(ColumnFn fn) {
+  stream_begin();
+  for (int ny = 0; ny < 320; ny++) {               // each native row of the panel is one column of our landscape scene
+    fn((view & 1) ? 319 - ny : ny, colbuf);
+    if (view & 2) for (int nx = 239; nx >= 0; nx--) dat16(view_colour(colbuf[nx]));
+    else for (int nx = 0; nx < 240; nx++) dat16(view_colour(colbuf[nx]));
+  }
+  HI(M(PIN_CS));
+}
+
+// ---- cards: plain screens of words (screen test, touch targets)
+static char card_line[6][27]; static int card_cx = -1, card_cy = -1; static uint16_t card_bg = 0x0010;
+static void card_column(int sx, uint16_t *out) {
+  for (int sy = 0; sy < 240; sy++) {
+    uint16_t c = card_bg;
+    for (int l = 0; l < 6; l++) { const char *s = card_line[l]; int left = (320 - (int)strlen(s) * 12 + 2) / 2;
+      if (text_dot(s, left, 20 + l * 34, sx, sy)) c = 0xFFFF; }
+    if (card_cx >= 0 && ((sx == card_cx && sy > card_cy - 12 && sy < card_cy + 12) || (sy == card_cy && sx > card_cx - 12 && sx < card_cx + 12))) c = 0xF800;
+    out[sy] = c;
+  }
+}
+static void card(const char *a, const char *b, const char *c, const char *d, const char *e, const char *f) {
+  strcpy(card_line[0], a); strcpy(card_line[1], b); strcpy(card_line[2], c); strcpy(card_line[3], d); strcpy(card_line[4], e); strcpy(card_line[5], f);
+  push_frame(card_column);
+}
+
+// ---- touch: four wires shared with the screen. Found by test, not assumed.
+static int8_t pl_a[2] = {-1, -1}, pl_d[2] = {-1, -1};   // plate n runs from an ADC pin pl_a[n] to a data pin pl_d[n]
+static uint8_t has_touch, touch_on; static Cal cal; static int32_t open_lvl[2];
+static const int8_t TA[3] = {PIN_WR, PIN_RS, PIN_CS};
+static int adc(int pin) { analogRead(pin); int s = 0; for (int i = 0; i < 4; i++) s += analogRead(pin); return s >> 2; }
+static void touch_float(void) {                    // all candidate wires let go; CS held high so the screen ignores them
+  for (int i = 0; i < 8; i++) pinMode(PIN_D0 + i, INPUT);
+  pinMode(PIN_WR, INPUT); pinMode(PIN_RS, INPUT);
+  pinMode(PIN_CS, OUTPUT); HI(M(PIN_CS)); pinMode(PIN_RD, OUTPUT); HI(M(PIN_RD));
+}
+static int linked(int a, int d) {                  // does driving d move a, both ways? (a floating pin cannot follow both)
+  touch_float(); if (a == PIN_CS) pinMode(PIN_CS, INPUT);
+  pinMode(d, OUTPUT); digitalWrite(d, HIGH); delayMicroseconds(50); int h1 = adc(a);
+  digitalWrite(d, LOW); delayMicroseconds(50); int lo = adc(a);
+  digitalWrite(d, HIGH); delayMicroseconds(50); int h2 = adc(a);
+  return h1 > 3000 && h2 > 3000 && lo < 1000;
+}
+static void touch_find(void) {
+  int n = 0;
+  for (int i = 0; i < 3 && n < 2; i++) for (int d = 0; d < 8 && n < 2; d++)
+    if (linked(TA[i], PIN_D0 + d) && linked(TA[i], PIN_D0 + d)) { pl_a[n] = TA[i]; pl_d[n] = (int8_t)(PIN_D0 + d); n++; break; }
+  pins_out();
+  has_touch = n == 2;
+}
+static int touch_press(int32_t *lvl) {             // plate 0 pulled low at its ADC end, plate 1 pushed high: a press joins them
+  touch_float(); if (pl_a[0] == PIN_CS || pl_a[1] == PIN_CS) pinMode(PIN_CS, INPUT);
+  pinMode(pl_a[0], OUTPUT); digitalWrite(pl_a[0], LOW); pinMode(pl_d[1], OUTPUT); digitalWrite(pl_d[1], HIGH);
+  delayMicroseconds(30); *lvl = adc(pl_a[1]);
+  return 1;
+}
+static void touch_raw(int32_t *r0, int32_t *r1) {  // position along plate 0 (read on plate 1), then along plate 1 (read on plate 0)
+  touch_float(); if (pl_a[0] == PIN_CS || pl_a[1] == PIN_CS) pinMode(PIN_CS, INPUT);
+  pinMode(pl_a[0], OUTPUT); digitalWrite(pl_a[0], HIGH); pinMode(pl_d[0], OUTPUT); digitalWrite(pl_d[0], LOW);
+  delayMicroseconds(30); *r0 = adc(pl_a[1]);
+  touch_float(); if (pl_a[0] == PIN_CS || pl_a[1] == PIN_CS) pinMode(PIN_CS, INPUT);
+  pinMode(pl_a[1], OUTPUT); digitalWrite(pl_a[1], HIGH); pinMode(pl_d[1], OUTPUT); digitalWrite(pl_d[1], LOW);
+  delayMicroseconds(30); *r1 = adc(pl_a[0]);
+}
+static int touch_read(int32_t *r0, int32_t *r1) {  // 1 while a finger is down; leaves the pins back on the screen
+  int32_t lvl; touch_press(&lvl); int down = lvl < open_lvl[0] - 400;
+  if (down) touch_raw(r0, r1);
+  pins_out();
+  return down;
+}
+
+// ---- remembering: the screen type, the view and the touch calibration survive power-off
+static Preferences prefs;
+static void forget_all(void) { prefs.clear(); }
+
+// ---- the BOOT button: counted in frames
+static uint16_t boot_held; static uint8_t boot_used, recal;
+static int boot_tap(void) {                        // 1 on a short tap's release; a long hold steps the view instead
+  int down = digitalRead(PIN_BOOT) == LOW, tap = 0;
+  if (down) { boot_held++; if (boot_held == 40 && !boot_used) { uint8_t was = view; view = (uint8_t)((view + 1) & 15); prefs.putUChar("view", view); boot_used = 1;
+                                                                if ((was ^ view) & 3) recal = 1; } }
+  else { if (boot_held > 1 && boot_held < 40 && !boot_used) tap = 1; boot_held = 0; boot_used = 0; }
+  return tap;
+}
+static int boot_wait(int frames) {                 // wait for a BOOT tap, up to some 20-ms waits
+  for (int i = 0; i < frames; i++) { if (digitalRead(PIN_BOOT) == LOW) { while (digitalRead(PIN_BOOT) == LOW) delay(10); return 1; } delay(20); }
+  return 0;
+}
+
+static Tank K; static Show S; static Words WD;
+static void scene_fn(int sx, uint16_t *out) { scene_column(&WD, sx, out); }
+static uint8_t went_far;
+static void say(const char *s) { size_t n = strlen(s) + 2; if (Serial.availableForWrite() >= (int)n) Serial.println(s); }
+static void led(uint8_t r, uint8_t g, uint8_t b) { rgbLedWrite(PIN_LED, r, g, b); }
+
+static void view_setup(void) {                     // first boot: turn the picture until the words read right, then tap
+  char num[27];
+  for (;;) {
+    snprintf(num, sizeof num, "VIEW %d OF 16", view + 1);
+    card("HAMON SETUP", "WORDS THE RIGHT WAY?", "BACKGROUND DARK BLUE?", "NO: HOLD BOOT 1 SECOND", "YES: TAP BOOT", num);
+    while (digitalRead(PIN_BOOT) != LOW) delay(10);
+    int h = 0; while (digitalRead(PIN_BOOT) == LOW && h < 50) { delay(20); h++; }
+    if (h >= 50) { view = (uint8_t)((view + 1) & 15); while (digitalRead(PIN_BOOT) == LOW) delay(10); continue; }
+    prefs.putUChar("view", view); return;
+  }
+}
+static void calibrate(void) {
+  int32_t raw[3][2];
+  for (int tries = 0; tries < 3; tries++) {
+    for (int n = 0; n < 3; n++) {
+      card_cx = CAL_T[n][0]; card_cy = CAL_T[n][1];
+      card("", "", "", "TOUCH THE CROSS", "WITH A FINGERNAIL", "TAP BOOT: NO TOUCH");
+      int32_t a = 0, b = 0; int got = 0;
+      while (got < 8) {
+        if (digitalRead(PIN_BOOT) == LOW) { while (digitalRead(PIN_BOOT) == LOW) delay(10); touch_on = 0; card_cx = -1; pins_out(); return; }
+        int32_t r0, r1; if (touch_read(&r0, &r1)) { a += r0; b += r1; got++; } else { a = b = 0; got = 0; } delay(15);
+      }
+      raw[n][0] = a / 8; raw[n][1] = b / 8;
+      int32_t r0, r1; while (touch_read(&r0, &r1)) delay(15);           // wait for the finger to lift
+      delay(200);
+    }
+    if (cal_solve(&cal, raw)) { prefs.putBytes("cal", &cal, sizeof cal); card_cx = -1; touch_on = 1; return; }
+  }
+  touch_on = 0; card_cx = -1;
+}
+
+void setup() {
+  Serial.begin(115200); Serial.setTxTimeoutMs(0);
+  pinMode(PIN_BOOT, INPUT_PULLUP); led(8, 8, 8);
+  prefs.begin("hamon", false);
+  int held = 0;                                     // hold BOOT for 3 s within the first 2 s after reset: forget everything
+  for (int i = 0; i < 100 || held; i++) { if (digitalRead(PIN_BOOT) == LOW) held++; else held = 0;
+    if (held == 150) { forget_all(); led(32, 0, 32); while (digitalRead(PIN_BOOT) == LOW) delay(10); break; } delay(20); }
+  pins_out(); lcd_reset();
+  uint16_t seen[3] = {0, 0, 0}; uint8_t f = id_family(seen);
+  char line[120]; snprintf(line, sizeof line, "HAMON: screen ID reads %04X %04X %04X -> %s", seen[0], seen[1], seen[2], FAM_NAME[f]); say(line);
+  view = prefs.getUChar("view", 0);
+  if (f == F_NONE) f = prefs.getUChar("fam", F_NONE);
+  if (f == F_NONE || f >= F_COUNT) {                // the ID could not be read (some shields cannot be read back): try each, ask
+    for (uint8_t t = 1;; t = (uint8_t)(t % (F_COUNT - 1) + 1)) {
+      lcd_init(t); char num[27]; snprintf(num, sizeof num, "SCREEN TEST %d OF %d", t, F_COUNT - 1);
+      card("HAMON", num, "CAN YOU READ THIS?", "THEN TAP BOOT", "", "");
+      snprintf(line, sizeof line, "HAMON: trying %s... tap BOOT if the screen shows words", FAM_NAME[t]); say(line);
+      if (boot_wait(300)) { f = t; prefs.putUChar("fam", f); break; }
+    }
+  } else lcd_init(f);
+  if (!prefs.isKey("view")) view_setup();
+  snprintf(line, sizeof line, "HAMON: driving it as %s, view %d", FAM_NAME[f], view); say(line);
+  touch_find();
+  if (has_touch) {
+    snprintf(line, sizeof line, "HAMON: touch wires found: GPIO %d-%d and GPIO %d-%d", pl_a[0], pl_d[0], pl_a[1], pl_d[1]); say(line);
+    int32_t lvl; touch_press(&lvl); open_lvl[0] = lvl; pins_out();
+    if (prefs.getBytes("cal", &cal, sizeof cal) == sizeof cal) touch_on = 1; else calibrate();
+  } else say("HAMON: no touch wires found: the show runs by itself (BOOT: tap = next, hold = next view)");
+  show_begin(&S, &K);
+}
+
+static uint32_t frames, fps_at;
+void loop() {
+  int tap = boot_tap(), touch = 0, tx = 0, ty = 0;
+  if (recal) { recal = 0; if (has_touch) calibrate(); }
+  if (touch_on) { int32_t r0, r1; if (touch_read(&r0, &r1)) { touch = 1; cal_map(&cal, r0, r1, &tx, &ty); } }
+  uint8_t was = S.phase; int32_t was_t = K.t;
+  show_frame(&S, &K, tap, touch, tx, ty, &WD);
+  if (was == PH_OUT && S.phase == PH_FAR && !S.own) {          // a built-in picture went the full way out: compare with the desk
+    char line[120]; snprintf(line, sizeof line, "far end, picture %d: fp %08lX, desk %08lX: %s", S.picture, (unsigned long)S.far_fp,
+                             (unsigned long)DESK_FP[S.picture], S.far_fp == DESK_FP[S.picture] ? "SAME as desk" : "DIFFERENT from desk"); say(line);
+  }
+  (void)was_t;
+  if (S.phase == PH_FAR) went_far = 1;
+  if (was == PH_BACK && S.phase == PH_HOME) {
+    if (went_far && !S.own) { char line[120]; snprintf(line, sizeof line, "  desk, picture %d: whole 0 cells off, float %ld cells off", S.picture, (long)DESK_FLOAT_OFF[S.picture]); say(line); }
+    went_far = 0;
+  }
+  if (S.say) { S.say = 0; say(S.said); }
+  if (S.phase == PH_OUT || S.phase == PH_FAR) led(0, 0, 24);
+  else if (S.phase == PH_BACK) led(24, 10, 0);
+  else if (S.phase == PH_HOME) { if (S.home_off == 0) led(0, 24, 0); else led(24, 0, 0); }
+  else led(6, 6, 6);
+  scene_prepare(&K); push_frame(scene_fn);
+  frames++;
+  if (frames % 200 == 0) { uint32_t now = millis(); char line[60]; snprintf(line, sizeof line, "%lu frames a second x 10", (unsigned long)(2000000UL / (now - fps_at + 1))); say(line); fps_at = now; }
+}

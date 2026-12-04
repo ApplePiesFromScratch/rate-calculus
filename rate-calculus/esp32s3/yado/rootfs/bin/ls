@@ -1,0 +1,18 @@
+# ls: the names in a folder. -l adds sizes. Edit me: this is the whole program.
+use /lib/text.k
+let long = 0
+let where = "."
+for a in args {
+  if a == "-l" { long = 1 } else { where = a }
+}
+if not isdir(where) {
+  if exists(where) { echo $where } else { echo "ls: no such: $where" }
+  exit
+}
+for n in dir(where) {
+  if long {
+    if isdir(where + "/" + n) { echo "     dir  $n" } else { echo (pad(size(where + "/" + n), 8) + "  " + n) }
+  } else {
+    echo $n
+  }
+}

@@ -1,0 +1,22 @@
+Files in YADO
+
+The flash holds a log. Nothing is written over in
+place. A change is written whole, then a commit
+mark; only then does it count. Cut the power at
+any moment: each file is as it was before the
+change or as it is after it, never between.
+No fsck, ever.
+
+The last version of a file you overwrite is kept:
+undo <file> puts it back (undo again puts the new
+one back). It is kept until the log needs its room.
+
+A redirect (> file) lands in one write when the
+command ends. A folder that isn't there is refused
+before the command runs.
+
+/tmp is scratch space.  /etc/screen holds the
+screen's settings (delete it to set up again).
+
+df     shows the flash: live, written, free.
+books  shows the filesystem's books with the others.

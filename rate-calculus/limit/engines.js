@@ -260,8 +260,8 @@ const RC = (() => {
     const merge = (b, a) => { const list = (byLetter.get(b) || []).filter(q => !q.dead), f = v => (v === b ? a : v);
       for (const q of list) table.delete(K(q[0], q[1], q[2]));
       const keep = byLetter.get(a) || []; byLetter.set(a, keep); byLetter.delete(b);
-      for (const q of list) { work++; for (let i = 0; i < 4; i++) q[i] = f(q[i]); const k = K(q[0], q[1], q[2]);
-        if (table.has(k)) { q.dead = true; continue; } table.set(k, q[3]); keep.push(q); } };
+      for (const q of list) { work++; const had = q.includes(a); for (let i = 0; i < 4; i++) q[i] = f(q[i]); const k = K(q[0], q[1], q[2]);
+        if (table.has(k)) { q.dead = true; continue; } table.set(k, q[3]); if (!had) keep.push(q); } };
     rebuild(); let tests = 0; const letters = [...new Set(L.flat())].sort((a, b) => a - b);
     for (const b of letters.slice().reverse()) { if (rep.has(b)) continue;
       for (const a of letters) { if (a >= b || rep.has(a) || colour[a] !== colour[b]) continue; tests++;

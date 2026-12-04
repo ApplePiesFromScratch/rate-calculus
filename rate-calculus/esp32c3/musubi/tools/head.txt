@@ -1,0 +1,72 @@
+// MUSUBI (結び, knot): is it knotted? ESP32-C3 SuperMini + 2.0" ST7789 (320 x 240), bare metal, whole numbers only.
+// Five closed curves, each a polygon of about 120 points in whole-number 3D, relax on the glass. Every move of every point is
+// checked exactly (integer orientation tests) and refused if a strand would pass through another: that rule is what knotted means.
+// Live, from the picture: the crossings, the determinant |A(-1)| (Alexander at -1, modulo two primes) and a Fox colouring of the arcs.
+//   1 TREFOIL         determinant 3, three colours: knotted, and the colouring survives every move.
+//   2 FIGURE EIGHT    determinant 5, five colours.
+//   3 FAKE TREFOIL    one crossing changed: determinant 1 cannot decide; the chip searches 220 directions until it sees it with 0 crossings.
+//   4 GOERITZ         the hard unknot of 1934 (Gauss code from Burton et al., "Hard Diagrams of the Unknot"): determinant 1; the flow stalls.
+//   5 4D              the trefoil again, strands now allowed to pass: the determinant changes, and it unties.
+// The knots were laid out on the desk from their Gauss codes (tools/gauss_embed.py: planar search, Tutte drawing, lift).
+// Hands: A next knot, B let strands pass (or not), C hold, press: start this knot again.
+// Wiring: SCK 4, MOSI 6, RST 10, DC 5, CS 7, BL 3V3. Stick press 2. Buttons A 3, B 20, C 21 (to ground).
+// Arduino IDE: "ESP32C3 Dev Module", core 3.x, USB CDC On Boot: Enabled. Serial Monitor 115200: the boot checks and real frame times.
+// ---- fixes (uncomment):
+//#define RGB_ORDER
+//#define NO_INVERT
+//#define ROT180
+//#define SAFE_SPI
+// Bench builds only (set by the tools): DESK, MOUTH_FIFO, NULL_WIRE, FRAMES=n.
+#define NO_FB
+#include <stdint.h>
+#include <string.h>
+#include <stdio.h>
+#include <stdarg.h>
+
+#ifndef DESK
+#include <Arduino.h>
+#include "esp_cpu.h"
+#include "esp_heap_caps.h"
+#ifdef MOUTH_FIFO
+#include <SPI.h>
+#else
+#include "driver/spi_master.h"
+#include "driver/gpio.h"
+#endif
+#endif
+#pragma GCC optimize("O2")
+#ifndef FRAMES
+#define FRAMES 0
+#endif
+#if !defined(DESK) && !defined(MOUTH_FIFO) && FRAMES == 0
+#define ON_BOARD 1
+#endif
+#define PIN_SCK 4
+#define PIN_MOSI 6
+#define PIN_RST 10
+#define PIN_DC 5
+#define PIN_CS 7
+#define PIN_JSW 2
+#define PIN_A 3
+#define PIN_B 20
+#define PIN_C 21
+#ifdef SAFE_SPI
+#define WIRE_HZ 20000000
+#else
+#define WIRE_HZ 40000000
+#endif
+#define SW 320
+#define SH 240
+#define TH 16
+#define NTY (SH / TH)
+#define STRIP (SW * TH)
+// ---------------------------------------------------------------- the shapes of things (first, for the IDE's prototypes)
+typedef struct { int16_t x, y; uint16_t c; char s[60]; } Txt;
+#if defined(DESK)
+#define STAGE(...) do {} while (0)
+#elif FRAMES > 0
+#define STAGE(...) Serial0.printf(__VA_ARGS__)
+#else
+#define STAGE(...) Serial.printf(__VA_ARGS__)
+#endif
+

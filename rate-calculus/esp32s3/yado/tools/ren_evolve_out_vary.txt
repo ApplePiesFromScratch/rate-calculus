@@ -1,0 +1,23 @@
+default on training: 273.0 [273, 273, 363, 279, 178, 165, 428, 355, 240, 246]
+gen 0: best 254.0 median 269.5 (dead so far 0)
+gen 1: best 255.0 median 280.25 (dead so far 1)
+gen 2: best 317.0 median 348.0 (dead so far 1)
+gen 3: best 251.0 median 264.75 (dead so far 1)
+gen 4: best 218.0 median 247.5 (dead so far 1)
+gen 5: best 263.0 median 305.0 (dead so far 1)
+gen 6: best 199.0 median 232.5 (dead so far 1)
+gen 7: best 245.0 median 261.5 (dead so far 1)
+gen 8: best 257.0 median 269.75 (dead so far 1)
+gen 9: best 290.0 median 340.75 (dead so far 1)
+gen 10: best 236.0 median 259.75 (dead so far 1)
+gen 11: best 249.5 median 257.5 (dead so far 1)
+evolved best on training: 251 after 168 genomes; 1 died (not exact): {'refused 0': 1}
+random search best on training: 244 of 168 genomes; 1 died: {'refused 0': 1}
+evolved: {"link_theta": 3000, "lay_heard": 9000, "forget_every": 1, "beacon_every": 48, "report_every": 60, "stim0": 6000, "stim_step": 18750, "stim_hop": 312, "offer_every": 20, "theta0": 4218, "load_step": 1405, "home_step": 60000, "rto0": 6, "keep": 150, "regrant": 160, "beacon_max": 162, "quiet_k": 1, "ask_wait": 120, "want_jump": 36000, "ask_raise": 1}
+random best: {"link_theta": 15476, "lay_heard": 2828, "forget_every": 6, "beacon_every": 96, "report_every": 955, "stim0": 48355, "stim_step": 8742, "stim_hop": 7322, "offer_every": 33, "theta0": 42290, "load_step": 51961, "home_step": 2067, "rto0": 32, "keep": 158, "regrant": 469, "beacon_max": 869, "quiet_k": 3, "ask_wait": 63, "want_jump": 20275, "ask_raise": 8}
+held out (scenarios and seeds neither search saw): median rounds, and each scenario's median
+  default      276.0 | s49@500 388; ring16@500 176; g25@250 431; g100@2000 220; line9@250 289; four@2000 275
+  evolved      269.5 | s49@500 327; ring16@500 178; g25@250 326; g100@2000 267; line9@250 297; four@2000 251
+  random best  281.0 | s49@500 289; ring16@500 173; g25@250 306; g100@2000 227; line9@250 346; four@2000 281
+  64 jobs, default  1555.0 
+  64 jobs, evolved  992.0 

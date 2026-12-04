@@ -1,0 +1,21 @@
+The flux: how YADO shares the machine
+
+No priorities, no time slices. Each place (a
+running program) carries a history: every step it
+takes moves that step's weight from the field into
+its history. The place whose next step is due
+soonest runs; a step pushes its due mark on by
+weight x (C + history).
+
+So a program that waits often stays light and is
+served first, and a program that never waits takes
+what is left. Past THETA a place keeps part of its
+history and gives the rest back.
+
+A program writing faster than the serial terminal
+reads waits for it, as on a tty.
+
+The books, checked every latch:
+  field + every history = G0.
+rules  shows C, THETA, G0, S, KAPPA, VENT.
+ps     shows each place's history.

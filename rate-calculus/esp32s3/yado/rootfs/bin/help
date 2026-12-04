@@ -1,0 +1,2 @@
+# help: where to start
+printn read("/man/help")

@@ -1,0 +1,2 @@
+# /etc/start runs once at power-up, as you. Edit it: edit /etc/start
+echo "YADO 1, a place to stay. Type help."

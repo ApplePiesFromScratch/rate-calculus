@@ -1,0 +1,64 @@
+// ================================================================ the tables (tools/make_tables.py)
+TABLES_HERE
+// ================================================================ the glass, a dot at a time
+static inline void put(uint8_t *p, uint8_t m, uint8_t on) { if (on) *p |= m; else *p &= (uint8_t)~m; }
+static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+static const uint8_t BIT[8] = {1, 2, 4, 8, 16, 32, 64, 128};   // the AVR shifts one place an instruction: a table beats a shift by a count
+static uint32_t frame_n; static uint8_t table_ok;
+static int32_t mx = 0, my = 2048;                              // the moon: a Minsky pair (closed orbit, about 400 latches round)
+static int32_t b1 = 0, b2 = 1024;                              // the float: a slower Minsky pair, the globe's gentle rise and fall
+static uint32_t crc_tables(void) {                             // CRC-32 (the zlib one) over every table, in the order make_tables wrote them
+  uint32_t c = 0xFFFFFFFFUL; const uint8_t *T[7] = {TEXA, TEXB, CLOUD, DISC, RING, MOON, ROWW}; const uint16_t N[7] = {sizeof TEXA, sizeof TEXB, sizeof CLOUD, sizeof DISC, sizeof RING, sizeof MOON, sizeof ROWW};
+  for (uint8_t t = 0; t < 7; t++) for (uint16_t i = 0; i < N[t]; i++) { c ^= RD8(T[t] + i); for (uint8_t k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320UL & (0UL - (c & 1))); }
+  return ~c; }
+static const uint8_t STAR[14][2] = {{4, 6}, {14, 21}, {9, 40}, {22, 55}, {26, 12}, {3, 30}, {18, 47}, {104, 8}, {118, 18}, {110, 37}, {123, 50}, {101, 57}, {124, 4}, {113, 28}};
+static void moon_dots(int16_t cx, int16_t cy) {
+  for (uint8_t i = 0; i < NMOON; i++) { int16_t x = cx + (int8_t)RD8(MOON + 3 * i), y = cy + (int8_t)RD8(MOON + 3 * i + 1); uint8_t l = RD8(MOON + 3 * i + 2);
+    if ((uint16_t)x < 128 && (uint16_t)y < 64) put(G + x + ((y >> 3) << 7), BIT[y & 7], l > BAYER[y & 3][x & 3] + 1); } }
+static void draw(void) {
+  memset(G, 0, sizeof G);
+  uint8_t spin = (uint8_t)(frame_n >> 1), drift = (uint8_t)(frame_n / 7);   // counts of frames: the ground turns, the clouds slip against it
+  int16_t cy = (int16_t)(32 + (b1 * 2) / 1024);
+  // stars, away from the cube
+  for (uint8_t i = 0; i < 14; i++) { uint8_t tw = (uint8_t)(((frame_n >> 3) + i * 7) % 23); if (tw) dot(STAR[i][0], STAR[i][1]); }
+  int16_t moon_x = (int16_t)(64 + (mx * 33) / 2048), moon_y = (int16_t)(cy + (my * 7) / 2048 - (mx * 5) / 2048); uint8_t moon_front = my > 0;
+  if (!moon_front) moon_dots(moon_x, moon_y);
+  // the air: a thin glow outside the day-side edge
+  for (uint8_t i = 0; i < NRING; i++) { int16_t x = RD8(RING + 3 * i), y = cy + (int8_t)RD8(RING + 3 * i + 1); uint8_t l = RD8(RING + 3 * i + 2);
+    if ((uint16_t)y < 64 && l > BAYER[y & 3][x & 3] + 2) dot(x, y); }
+  // the globe
+  const uint8_t *d = DISC; uint8_t frozen_ok = table_ok;
+  for (int8_t dy = -UR; dy <= UR; dy++) {
+    int16_t y = cy + dy; int8_t w = (int8_t)RD8(ROWW + dy + UR);
+    if ((uint16_t)y >= 64) { d += 3 * (2 * w + 1); continue; }
+    uint8_t m = BIT[y & 7]; uint8_t *p = G + ((y >> 3) << 7) + 64 - w; const uint8_t *bay = BAYER[y & 3]; int16_t x = 64 - w;
+    for (int8_t dx = -w; dx <= w; dx++, p++, x++, d += 3) {
+      uint8_t lon = RD8(d), lat = RD8(d + 1), f = RD8(d + 2), L = f & 15, b = bay[x & 3];
+      uint8_t u = (uint8_t)(lon - spin), cu = (uint8_t)(u + drift);    // the ground turns west to east; the clouds slip against it
+      uint16_t row = (uint16_t)lat << 5;                       // one row base for all three lookups
+      uint8_t mu = BIT[u & 7], t = ((RD8(TEXA + row + (u >> 3)) & mu) ? 1 : 0) | ((RD8(TEXB + row + (u >> 3)) & mu) ? 2 : 0);
+      uint8_t cl = RD8(CLOUD + row + (cu >> 3)) & BIT[cu & 7];
+      uint8_t on;
+      if (L) {                                                 // day
+        if (cl) on = L + 2 > b && ((x ^ y) & 1);              // clouds: a light veil, every other dot
+        else if (t == 3) on = L + 5 > b;                       // ice
+        else if (t) on = L + 4 > b;                            // land
+        else on = f & 16;                                     // ocean: dark, but for the sun's glint
+        if ((f & 32) && b < (L >> 1)) on = 1;                  // the lit edge
+      } else on = t == 2 && !cl && ((frame_n + u) & 15);       // night: city lights, twinkling now and then
+      put(p, m, on); } }
+  (void)frozen_ok;
+  if (moon_front) moon_dots(moon_x, moon_y);
+  if (!table_ok) words(0, 0, "TABLE!", 1); }
+static void latch(void) { mx -= my >> 6; my += mx >> 6; b1 -= b2 >> 8; b2 += b1 >> 8; }
+void setup(void) { glass_begin(); table_ok = crc_tables() == TABLES_CRC; }
+void loop(void) {
+#if defined(__AVR__) && !defined(NO_PACE)
+  static uint32_t last; while ((uint32_t)(millis() - last) < 32) { } last = millis();   // about 31 frames a second (a frame takes about 31 ms)
+#endif
+  latch(); draw(); glass_show(); frame_n++;
+#ifndef __AVR__
+  if (frame_n == 1) fprintf(stderr, "tables %s (crc %08lx, want %08lx)\n", table_ok ? "OK" : "WRONG", (unsigned long)crc_tables(), (unsigned long)TABLES_CRC);
+  if (frame_n % 100 == 0) fprintf(stderr, "F %lu moon %ld,%ld float %ld,%ld\n", (unsigned long)frame_n, (long)mx, (long)my, (long)b1, (long)b2);
+#endif
+}

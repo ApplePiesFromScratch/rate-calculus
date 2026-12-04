@@ -1,0 +1,21 @@
+# tail [-n N | -N] [file]: the last N lines (10 if not said)
+let n = 10
+let f = ""
+let i = 0
+while i < len(args) {
+  let a = args[i]
+  if a == "-n" { i = i + 1; n = num(args[i]) } elif find(a, "-") == 0 and ok(num(slice(a, 1))) { n = num(slice(a, 1)) } else { f = a }
+  i = i + 1
+}
+let src = []
+if f == "" {                                          # only the last n are kept as lines go by (at most 2n held)
+  let l = input()
+  while ok(l) {
+    push $src $l
+    if len(src) > 2 * n + 8 { src = slice(src, len(src) - n) }
+    l = input()
+  }
+} else { src = lines(read(f)) }
+let from = len(src) - n
+if from < 0 { from = 0 }
+for l in slice(src, from) { echo $l }

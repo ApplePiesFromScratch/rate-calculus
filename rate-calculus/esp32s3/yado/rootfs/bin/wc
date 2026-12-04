@@ -1,0 +1,39 @@
+# wc [-l] [-w] [-c] [files]: lines, words and bytes. With none of -l -w -c, all three.
+let want = []
+let files = []
+for a in args {
+  if a == "-l" or a == "-w" or a == "-c" { push $want $a } else { push $files $a }
+}
+if len(want) == 0 { want = ["-l", "-w", "-c"] }
+fn count t name {
+  let out = ""
+  for w in want {
+    if w == "-l" { out = out + "${len(lines(t))} " }
+    if w == "-w" { out = out + "${len(words(t))} " }
+    if w == "-c" { out = out + "${len(t)} " }
+  }
+  echo ${trim(out + name)}
+}
+if len(files) == 0 {                                  # counted a line at a time: never all held
+  let nl = 0
+  let nw = 0
+  let nc = 0
+  let l = input()
+  while ok(l) {
+    nl = nl + 1
+    nw = nw + len(words(l))
+    nc = nc + len(l) + 1                              # each line read had its line end
+    l = input()
+  }
+  let out = ""
+  for w in want {
+    if w == "-l" { out = out + "$nl " }
+    if w == "-w" { out = out + "$nw " }
+    if w == "-c" { out = out + "$nc " }
+  }
+  echo ${trim(out)}
+}
+for f in files {
+  let t = read(f)
+  if ok(t) { count $t $f } else { echo "wc: $f: $t" }
+}

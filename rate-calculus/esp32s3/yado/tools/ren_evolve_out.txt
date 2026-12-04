@@ -1,0 +1,21 @@
+default on training: 273.0 [273, 273, 363, 279, 178, 165, 428, 355, 240, 246]
+gen 0: best 253.0 median 277.75 (dead so far 0)
+gen 1: best 248.5 median 259.0 (dead so far 0)
+gen 2: best 233.5 median 256.5 (dead so far 0)
+gen 3: best 233.5 median 254.5 (dead so far 0)
+gen 4: best 232.5 median 248.25 (dead so far 0)
+gen 5: best 232.5 median 250.25 (dead so far 0)
+gen 6: best 232.5 median 254.0 (dead so far 0)
+gen 7: best 232.5 median 252.75 (dead so far 0)
+gen 8: best 232.5 median 256.75 (dead so far 0)
+gen 9: best 229.5 median 240.5 (dead so far 0)
+evolved best on training: 220.5 after 92 genomes; 0 died (not exact): {}
+random search best on training: 250.5 of 92 genomes; 1 died: {'refused 0': 1}
+evolved: {"link_theta": 30000, "lay_heard": 10125, "forget_every": 2, "beacon_every": 9, "report_every": 80, "stim0": 18000, "stim_step": 750, "stim_hop": 250, "offer_every": 12, "theta0": 7500, "load_step": 45000, "home_step": 7500, "rto0": 16, "keep": 125, "regrant": 160, "beacon_max": 450, "quiet_k": 2, "ask_wait": 24, "want_jump": 9000, "ask_raise": 2}
+random best: {"link_theta": 8852, "lay_heard": 12581, "forget_every": 2, "beacon_every": 70, "report_every": 1510, "stim0": 16090, "stim_step": 11875, "stim_hop": 7334, "offer_every": 29, "theta0": 40490, "load_step": 51928, "home_step": 4547, "rto0": 39, "keep": 169, "regrant": 134, "beacon_max": 57, "quiet_k": 3, "ask_wait": 27, "want_jump": 54818, "ask_raise": 2}
+held out (scenarios and seeds neither search saw): median rounds, and each scenario's median
+  default      276.0 | s49@500 388; ring16@500 176; g25@250 431; g100@2000 220; line9@250 289; four@2000 275
+  evolved      263.0 | s49@500 447; ring16@500 170; g25@250 331; g100@2000 192; line9@250 284; four@2000 253
+  random best  285.5 | s49@500 274; ring16@500 174; g25@250 288; g100@2000 248; line9@250 365; four@2000 291
+  64 jobs, default  1555.0 
+  64 jobs, evolved  1520.0 

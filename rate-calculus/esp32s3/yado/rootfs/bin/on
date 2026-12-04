@@ -1,0 +1,16 @@
+# on <board> <command...>: run a command on another board, by its number or its chip (S3, ESP32, C3).
+# Its output comes back here; its files are this board's files.  nodes  lists the boards.
+if len(args) < 2 {
+  echo "on: on <board> <command>"
+  exit
+}
+let who = args[0]
+let k = num(who)
+if ok(k) { who = k }
+let id = spread(join(slice(args, 1), " "), who)
+if not ok(id) {
+  echo "on: $who: $id"
+  exit
+}
+let r = collect(id)
+if ok(r) { printn $r } else { echo "on: $who: $r" }

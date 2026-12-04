@@ -1,0 +1,4 @@
+# cp from to: copy a file (to a folder keeps its name)
+if len(args) != 2 { echo "cp: from to"; exit }
+let r = cp(args[0], args[1])
+if not ok(r) { echo "cp: $r" }

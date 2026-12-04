@@ -1,0 +1,11 @@
+# rm [-r] names: remove files (and, with -r, folders with what is in them)
+fn gone p deep {
+  if deep and isdir(p) {
+    for n in dir(p) { gone(p + "/" + n, deep) }
+  }
+  let r = rm(p)
+  if not ok(r) { echo "rm: $p: $r" }
+}
+let deep = 0
+for a in args { if a == "-r" { deep = 1 } }
+for a in args { if a != "-r" { gone(a, deep) } }

@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 820" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="13">
+<rect width="100%" height="100%" fill="#fbfaf7"/>
+<text x="30" y="40" font-size="20" font-weight="700" fill="#1f2328">YADO wiring: 2.8" 8-bit shield (XC4630 type) to ESP32-S3 N16R8</text>
+<text x="30" y="64" fill="#57606a">USB unplugged while wiring. 15 wires. Touch shares four of them: no extra wires. 3V3 and the SD pins stay unconnected for now.</text>
+<rect x="30" y="80" width="230" height="658" rx="10" fill="#e8eef6" stroke="#9aa7b8"/>
+<text x="40" y="104" font-weight="700" fill="#1f2328">screen shield (its labels)</text>
+<circle cx="240" cy="130" r="6" fill="#6b7280" stroke="#1f2328"/>
+<text x="70" y="134" fill="#1f2328">LCD_RST</text>
+<circle cx="240" cy="156" r="6" fill="#2c9c7a" stroke="#1f2328"/>
+<text x="70" y="160" fill="#1f2328">LCD_CS</text>
+<circle cx="240" cy="182" r="6" fill="#c27a2c" stroke="#1f2328"/>
+<text x="70" y="186" fill="#1f2328">LCD_RS</text>
+<circle cx="240" cy="208" r="6" fill="#c25c8a" stroke="#1f2328"/>
+<text x="70" y="212" fill="#1f2328">LCD_WR</text>
+<circle cx="240" cy="234" r="6" fill="#8a5cc2" stroke="#1f2328"/>
+<text x="70" y="238" fill="#1f2328">LCD_RD</text>
+<circle cx="240" cy="286" r="6" fill="#3b82c4" stroke="#1f2328"/>
+<text x="70" y="290" fill="#1f2328">LCD_D0</text>
+<circle cx="240" cy="312" r="6" fill="#3b82c4" stroke="#1f2328"/>
+<text x="70" y="316" fill="#1f2328">LCD_D1</text>
+<circle cx="240" cy="338" r="6" fill="#3b82c4" stroke="#1f2328"/>
+<text x="70" y="342" fill="#1f2328">LCD_D2</text>
+<circle cx="240" cy="364" r="6" fill="#3b82c4" stroke="#1f2328"/>
+<text x="70" y="368" fill="#1f2328">LCD_D3</text>
+<circle cx="240" cy="390" r="6" fill="#3b82c4" stroke="#1f2328"/>
+<text x="70" y="394" fill="#1f2328">LCD_D4</text>
+<circle cx="240" cy="416" r="6" fill="#3b82c4" stroke="#1f2328"/>
+<text x="70" y="420" fill="#1f2328">LCD_D5</text>
+<circle cx="240" cy="442" r="6" fill="#3b82c4" stroke="#1f2328"/>
+<text x="70" y="446" fill="#1f2328">LCD_D6</text>
+<circle cx="240" cy="468" r="6" fill="#3b82c4" stroke="#1f2328"/>
+<text x="70" y="472" fill="#1f2328">LCD_D7</text>
+<circle cx="240" cy="520" r="6" fill="#d13b3b" stroke="#1f2328"/>
+<text x="70" y="524" fill="#1f2328">5V</text>
+<circle cx="240" cy="546" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="70" y="550" fill="#1f2328">GND</text>
+<circle cx="240" cy="572" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="70" y="576" fill="#9aa1aa">3V3  (leave)</text>
+<circle cx="240" cy="624" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="70" y="628" fill="#9aa1aa">SD_SS  (later)</text>
+<circle cx="240" cy="650" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="70" y="654" fill="#9aa1aa">SD_DI  (later)</text>
+<circle cx="240" cy="676" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="70" y="680" fill="#9aa1aa">SD_DO  (later)</text>
+<circle cx="240" cy="702" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="70" y="706" fill="#9aa1aa">SD_SCK  (later)</text>
+<rect x="610" y="80" width="300" height="632" rx="10" fill="#efeae0" stroke="#b3a68c"/>
+<text x="620" y="104" font-weight="700" fill="#1f2328">ESP32-S3 board, left header</text>
+<text x="660" y="720" fill="#57606a" font-size="11">USB sockets at this end</text>
+<circle cx="640" cy="130" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="656" y="134" fill="#9aa1aa" font-weight="400">3V3</text>
+<circle cx="640" cy="156" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="656" y="160" fill="#9aa1aa" font-weight="400">3V3</text>
+<circle cx="640" cy="182" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="656" y="186" fill="#9aa1aa" font-weight="400">RST</text>
+<circle cx="640" cy="208" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="212" fill="#1f2328" font-weight="700">4</text>
+<circle cx="640" cy="234" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="238" fill="#1f2328" font-weight="700">5</text>
+<circle cx="640" cy="260" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="264" fill="#1f2328" font-weight="700">6</text>
+<circle cx="640" cy="286" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="290" fill="#1f2328" font-weight="700">7</text>
+<circle cx="640" cy="312" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="316" fill="#1f2328" font-weight="700">15</text>
+<circle cx="640" cy="338" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="342" fill="#1f2328" font-weight="700">16</text>
+<circle cx="640" cy="364" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="656" y="368" fill="#9aa1aa" font-weight="400">17</text>
+<circle cx="640" cy="390" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="656" y="394" fill="#9aa1aa" font-weight="400">18</text>
+<circle cx="640" cy="416" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="420" fill="#1f2328" font-weight="700">8</text>
+<circle cx="640" cy="442" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="656" y="446" fill="#9aa1aa" font-weight="400">3</text>
+<circle cx="640" cy="468" r="6" fill="#ffffff" stroke="#1f2328"/>
+<text x="656" y="472" fill="#9aa1aa" font-weight="400">46</text>
+<circle cx="640" cy="494" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="498" fill="#1f2328" font-weight="700">9</text>
+<circle cx="640" cy="520" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="524" fill="#1f2328" font-weight="700">10</text>
+<circle cx="640" cy="546" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="550" fill="#1f2328" font-weight="700">11</text>
+<circle cx="640" cy="572" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="576" fill="#1f2328" font-weight="700">12</text>
+<circle cx="640" cy="598" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="602" fill="#1f2328" font-weight="700">13</text>
+<circle cx="640" cy="624" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="628" fill="#1f2328" font-weight="700">14</text>
+<circle cx="640" cy="650" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="654" fill="#1f2328" font-weight="700">5Vin</text>
+<circle cx="640" cy="676" r="6" fill="#1f2328" stroke="#1f2328"/>
+<text x="656" y="680" fill="#1f2328" font-weight="700">GND</text>
+<text x="790" y="134" fill="#9aa1aa" font-size="11">GND</text>
+<text x="790" y="160" fill="#9aa1aa" font-size="11">43 TX</text>
+<text x="790" y="186" fill="#9aa1aa" font-size="11">44 RX</text>
+<text x="790" y="212" fill="#9aa1aa" font-size="11">1</text>
+<text x="790" y="238" fill="#9aa1aa" font-size="11">2</text>
+<text x="790" y="264" fill="#9aa1aa" font-size="11">42</text>
+<text x="790" y="290" fill="#9aa1aa" font-size="11">41</text>
+<text x="790" y="316" fill="#9aa1aa" font-size="11">40</text>
+<text x="790" y="342" fill="#9aa1aa" font-size="11">39</text>
+<text x="790" y="368" fill="#9aa1aa" font-size="11">38</text>
+<text x="790" y="394" fill="#9aa1aa" font-size="11">37 PSRAM</text>
+<text x="790" y="420" fill="#9aa1aa" font-size="11">36 PSRAM</text>
+<text x="790" y="446" fill="#9aa1aa" font-size="11">35 PSRAM</text>
+<text x="790" y="472" fill="#9aa1aa" font-size="11">0 BOOT</text>
+<text x="790" y="498" fill="#9aa1aa" font-size="11">45</text>
+<text x="790" y="524" fill="#9aa1aa" font-size="11">48 LED</text>
+<text x="790" y="550" fill="#9aa1aa" font-size="11">47</text>
+<text x="790" y="576" fill="#9aa1aa" font-size="11">21</text>
+<text x="790" y="602" fill="#9aa1aa" font-size="11">20 USB</text>
+<text x="790" y="628" fill="#9aa1aa" font-size="11">19 USB</text>
+<text x="790" y="654" fill="#9aa1aa" font-size="11">GND</text>
+<text x="790" y="680" fill="#9aa1aa" font-size="11">GND</text>
+<text x="660" y="704" fill="#9aa1aa" font-size="11">right header: none used now</text>
+<path d="M246 286 C 440 286, 440 416, 634 416" fill="none" stroke="#3b82c4" stroke-width="2.5"/>
+<path d="M246 312 C 440 312, 440 494, 634 494" fill="none" stroke="#3b82c4" stroke-width="2.5"/>
+<path d="M246 338 C 440 338, 440 520, 634 520" fill="none" stroke="#3b82c4" stroke-width="2.5"/>
+<path d="M246 364 C 440 364, 440 546, 634 546" fill="none" stroke="#3b82c4" stroke-width="2.5"/>
+<path d="M246 390 C 440 390, 440 572, 634 572" fill="none" stroke="#3b82c4" stroke-width="2.5"/>
+<path d="M246 416 C 440 416, 440 598, 634 598" fill="none" stroke="#3b82c4" stroke-width="2.5"/>
+<path d="M246 442 C 440 442, 440 624, 634 624" fill="none" stroke="#3b82c4" stroke-width="2.5"/>
+<path d="M246 468 C 440 468, 440 312, 634 312" fill="none" stroke="#3b82c4" stroke-width="2.5"/>
+<path d="M246 234 C 440 234, 440 208, 634 208" fill="none" stroke="#8a5cc2" stroke-width="2.5"/>
+<path d="M246 208 C 440 208, 440 234, 634 234" fill="none" stroke="#c25c8a" stroke-width="2.5"/>
+<path d="M246 182 C 440 182, 440 260, 634 260" fill="none" stroke="#c27a2c" stroke-width="2.5"/>
+<path d="M246 156 C 440 156, 440 286, 634 286" fill="none" stroke="#2c9c7a" stroke-width="2.5"/>
+<path d="M246 130 C 440 130, 440 338, 634 338" fill="none" stroke="#6b7280" stroke-width="2.5"/>
+<path d="M246 520 C 440 520, 440 650, 634 650" fill="none" stroke="#d13b3b" stroke-width="2.5"/>
+<path d="M246 546 C 440 546, 440 676, 634 676" fill="none" stroke="#1f2328" stroke-width="2.5"/>
+<text x="30" y="786" fill="#57606a">Avoid on an N16R8: GPIO 35, 36, 37 (the PSRAM), 26 to 32 (the flash), 19 and 20 (USB). GPIO 0 is BOOT, 48 the light.</text>
+<text x="30" y="806" fill="#57606a">Later, for the shield's SD card: SD_SS to 1, SD_DI to 2, SD_DO to 42, SD_SCK to 41 (right header). Not wired in this phase.</text>
+</svg>

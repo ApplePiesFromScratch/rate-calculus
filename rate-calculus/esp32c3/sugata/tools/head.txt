@@ -1,0 +1,76 @@
+// SUGATA (姿, pose): every assembly mode of a 3-RPR parallel robot, live, by exact signs. ESP32-C3 SuperMini + 2.0" ST7789.
+// A triangle platform on three straight legs. Set the three leg lengths and the platform has up to six poses (assembly modes):
+// the forward kinematics of a parallel robot, the hard direction. The chip finds every one: the platform's turn is a heading
+// pair (P : Q), the gap left in leg 1 is a 256-bit whole number, and only its SIGN is read, all round the heading circle, carried
+// as a reading (value, rate) so that two poses closer than a step still show. Mediants close in on each.
+// On the right, joint space (leg 2 across, leg 3 up, leg 1 held) paints itself in: the count of poses at every setting. Its edges
+// are where two poses meet and end (singularities); its sharp points are cusps.
+// The show: the legs go once round a cusp. The pose it follows comes back to the same leg lengths as a different pose, and never
+// meets another pose on the way: an assembly-mode change with no singularity. Then round again following a pose that does meet one.
+// Hands: stick sets legs 2 and 3. A follow the next pose. B the tour. C hold. Press: back to the show.
+// Wiring: SCK 4, MOSI 6, RST 10, DC 5, CS 7, BL 3V3. Stick VRx 0, VRy 1, press 2. Buttons A 3, B 20, C 21 (to ground).
+// Arduino IDE: "ESP32C3 Dev Module", core 3.x, USB CDC On Boot: Enabled. Serial Monitor 115200: the boot checks and real frame times.
+// ---- fixes (uncomment):
+//#define RGB_ORDER
+//#define NO_INVERT
+//#define ROT180
+//#define SAFE_SPI
+//#define FLIP_X
+//#define FLIP_Y
+// Bench builds only (set by the tools): DESK, MOUTH_FIFO, NULL_WIRE, FRAMES=n.
+#define NO_FB
+#include <stdint.h>
+#include <string.h>
+#include <stdio.h>
+#include <stdarg.h>
+
+#ifndef DESK
+#include <Arduino.h>
+#include "esp_cpu.h"
+#include "esp_heap_caps.h"
+#ifdef MOUTH_FIFO
+#include <SPI.h>
+#else
+#include "driver/spi_master.h"
+#include "driver/gpio.h"
+#endif
+#endif
+#pragma GCC optimize("O2")
+#ifndef FRAMES
+#define FRAMES 0
+#endif
+#if !defined(DESK) && !defined(MOUTH_FIFO) && FRAMES == 0
+#define ON_BOARD 1
+#include <esp_task_wdt.h>
+#endif
+#define PIN_SCK 4
+#define PIN_MOSI 6
+#define PIN_RST 10
+#define PIN_DC 5
+#define PIN_CS 7
+#define PIN_JX 0
+#define PIN_JY 1
+#define PIN_JSW 2
+#define PIN_A 3
+#define PIN_B 20
+#define PIN_C 21
+#ifdef SAFE_SPI
+#define WIRE_HZ 20000000
+#else
+#define WIRE_HZ 40000000
+#endif
+#define SW 320
+#define SH 240
+#define TH 16
+#define NTY (SH / TH)
+#define STRIP (SW * TH)
+// ---------------------------------------------------------------- the shapes of things (first, for the IDE's prototypes)
+typedef struct { int16_t x, y; uint16_t c; char s[60]; } Txt;
+#if defined(DESK)
+#define STAGE(...) do {} while (0)
+#elif FRAMES > 0
+#define STAGE(...) Serial0.printf(__VA_ARGS__)
+#else
+#define STAGE(...) Serial.printf(__VA_ARGS__)
+#endif
+

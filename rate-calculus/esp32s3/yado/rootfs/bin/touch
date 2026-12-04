@@ -1,0 +1,2 @@
+# touch names: make empty files that aren't there yet
+for a in args { if not exists(a) { write(a, "") } }

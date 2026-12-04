@@ -1,0 +1,109 @@
+// ================================================================ the rule (modosu_core.h, word for word: the same file as the C3's)
+CORE_HERE
+
+// ================================================================ the show
+#define LPF 8                                                  // latches a frame
+enum { ST_AIM, ST_OUT, ST_HELD, ST_BACK, ST_HOME };
+static union { Table T; FTable F; } U;                         // one table at a time: the whole-number scene, then the float scene
+static int32_t RKX[MB], RKY[MB];                               // the rack, kept to measure the float table's homecoming
+static uint8_t st, mode, show = 1, use_float; static uint16_t st_frames, idle; static uint32_t n_latch, print0, print_held, frame_n;
+static uint8_t home_n, exact_home, books_bad_seen; static uint32_t books_bad;
+static int32_t aim_x = 4096, aim_y = 0, power = 768;
+#define SHOW_N 3000
+static void rack(void) { table_rack(&U.T); for (uint8_t i = 0; i < MB; i++) { RKX[i] = U.T.x[i]; RKY[i] = U.T.y[i]; } st = ST_AIM; st_frames = 0; n_latch = 0; m_hits = 0; memset(m_was, 0, sizeof m_was); }
+static void shoot(int32_t vx, int32_t vy) {
+  table_shoot(&U.T, vx, vy); print0 = table_print(&U.T); books_bad = 0;
+  if (use_float) { for (uint8_t k = 0; k < 4 * MB; k++) { int32_t v; memcpy(&v, (uint8_t *)&U + 4 * k, 4); float f = (float)v; memcpy((uint8_t *)&U + 4 * k, &f, 4); } print0 = ftable_print(&U.F); }   // the same rack and shot, as floats, in place
+  st = ST_OUT; st_frames = 0; n_latch = 0; m_hits = 0; memset(m_was, 0, sizeof m_was); }
+static void latch(int8_t dir) {
+  if (use_float) ftable_step(&U.F);
+  else { int32_t p0x, p0y, p1x, p1y; table_momentum(&U.T, &p0x, &p0y); table_step(&U.T); table_momentum(&U.T, &p1x, &p1y); if (p1x - p0x != m_wx || p1y - p0y != m_wy) books_bad++; }
+  if (dir > 0) n_latch++; else n_latch--; }
+static void turn_round(void) { if (use_float) ftable_turn(&U.F); else table_turn(&U.T); }
+static uint32_t now_print(void) { return use_float ? ftable_print(&U.F) : table_print(&U.T); }
+static void read_home(void) {
+  exact_home = now_print() == print0; home_n = 0;
+  for (uint8_t i = 0; i < MB; i++) { int32_t dx, dy;
+    if (use_float) { float fx = U.F.x[i] - (float)RKX[i], fy = U.F.y[i] - (float)RKY[i]; if (fx < 0) fx = -fx; if (fy < 0) fy = -fy; dx = fx > 1e8f ? 100000000L : (int32_t)fx; dy = fy > 1e8f ? 100000000L : (int32_t)fy; }
+    else { dx = U.T.x[i] - RKX[i]; dy = U.T.y[i] - RKY[i]; if (dx < 0) dx = -dx; if (dy < 0) dy = -dy; }
+    if (dx < MU && dy < MU) home_n++; }
+  if (exact_home) home_n = MB; }
+static void step_show(void) {
+  st_frames++;
+  if (st == ST_AIM) { if (show && st_frames >= 45) shoot(768, 16); return; }
+  if (st == ST_OUT) { for (uint8_t k = 0; k < LPF; k++) { if (show && n_latch >= SHOW_N) break; latch(+1); } if (show && n_latch >= SHOW_N) { st = ST_HELD; st_frames = 0; print_held = now_print(); } return; }
+  if (st == ST_HELD) { if (st_frames >= 60) { turn_round(); st = ST_BACK; st_frames = 0; } return; }
+  if (st == ST_BACK) { for (uint8_t k = 0; k < LPF && n_latch > 0; k++) latch(-1); if (n_latch == 0) { turn_round(); read_home(); st = ST_HOME; st_frames = 0; } return; }
+  if (st == ST_HOME) { if (show && st_frames >= 120) { use_float = !use_float; rack(); } } }
+
+// ---------------------------------------------------------------- hands
+#ifdef __AVR__
+static int8_t stick(uint8_t pin) { int16_t v = (int16_t)analogRead(pin) - 511; if (v > -110 && v < 110) return 0; return (int8_t)(v > 0 ? (v - 110) / 100 + 1 : -((-v - 110) / 100 + 1)); }
+static uint8_t was_down = 1;
+static void hands(void) {
+  int8_t sx = stick(A0), sy = stick(A1); uint8_t down = !digitalRead(2), click = down && !was_down; was_down = down;
+#ifdef FLIP_X
+  sx = (int8_t)-sx;
+#endif
+#ifdef FLIP_Y
+  sy = (int8_t)-sy;
+#endif
+  if (sx || sy || down) { idle = 0; if (show) { show = 0; use_float = 0; rack(); return; } } else if (++idle > 400 && !show) { show = 1; use_float = 0; rack(); }
+  if (show) return;
+  if (st == ST_AIM) { int8_t n = sx < 0 ? (int8_t)-sx : sx; for (int8_t k = 0; k < n; k++) { if (sx > 0) { aim_x -= aim_y >> 6; aim_y += aim_x >> 6; } else { aim_y -= aim_x >> 6; aim_x += aim_y >> 6; } }
+    power -= sy * 12; if (power < 192) power = 192; if (power > 1536) power = 1536;
+    if (click) shoot(aim_x * power / 4096, aim_y * power / 4096); }
+  else if (st == ST_OUT && click) { turn_round(); st = ST_BACK; st_frames = 0; }
+  else if (st == ST_HOME && click) rack(); }
+#else
+static void hands(void) { }
+#endif
+
+// ---------------------------------------------------------------- the picture
+#define BX0 4
+#define BY0 4
+static void ball(int16_t cx, int16_t cy, uint8_t num) {
+  static const int8_t HALF[5] = {1, 2, 2, 2, 1};             // half-widths of the drawn disc, rows -2..2 (a dot inside the 3-dot ball, so racked balls show a gap)
+  for (int8_t r = 0; r < 5; r++) { int8_t dy = (int8_t)(r - 2), h = (int8_t)HALF[r];
+    for (int8_t dx = (int8_t)-h; dx <= h; dx++) { uint8_t rim = (r == 0 || r == 4 || dx == -h || dx == h);
+      uint8_t on = num == 0 ? rim : num > 8 ? (rim || dy == 0) : 1;
+      if (num == 8 && dx == 0 && dy == 0) on = 0;
+      if (on) dot(cx + dx, cy + dy); else undot(cx + dx, cy + dy); } } }
+static const uint8_t NUM_U[16] = {0, 1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15};
+static void draw(void) {
+  memset(G, 0, sizeof G);
+  for (int16_t x = 3; x <= 124; x++) { dot(x, 3); dot(x, 60); } for (int16_t y = 3; y <= 60; y++) { dot(3, y); dot(124, y); }
+  for (uint8_t k = 0; k < 6; k++) { dot(19 + k * 18, 1); dot(19 + k * 18, 62); }
+  if (st == ST_BACK || st == ST_HOME) for (uint8_t i = 0; i < MB; i++) { int16_t cx = (int16_t)(BX0 + (RKX[i] >> 11)), cy = (int16_t)(BY0 + (RKY[i] >> 11)); dot(cx - 4, cy); dot(cx + 4, cy); dot(cx, cy - 4); dot(cx, cy + 4); }
+  for (int8_t i = MB - 1; i >= 0; i--) { int32_t x, y;
+    if (use_float) { float fx = U.F.x[i], fy = U.F.y[i]; if (fx < -40000.0f) fx = -40000.0f; if (fx > 300000.0f) fx = 300000.0f; if (fy < -40000.0f) fy = -40000.0f; if (fy > 160000.0f) fy = 160000.0f; x = (int32_t)fx; y = (int32_t)fy; }
+    else { x = U.T.x[i]; y = U.T.y[i]; }
+    ball((int16_t)(BX0 + (x >> 11)), (int16_t)(BY0 + (y >> 11)), NUM_U[i]); }
+  if (st == ST_AIM) { int32_t ax = show ? 4096 : aim_x, ay = show ? 85 : aim_y; int16_t cx = (int16_t)(BX0 + (U.T.x[0] >> 11)), cy = (int16_t)(BY0 + (U.T.y[0] >> 11));
+    for (int16_t k = 3; k < 16; k += 2) dot(cx + (int16_t)(ax * k * 2 / 4096), cy + (int16_t)(ay * k * 2 / 4096)); }
+  char a[16], b[16];
+  if (st == ST_AIM && show) { box(4, 4, 74, 29); words(7, 7, use_float ? "FLOAT" : "WHOLE", 1); words(7, 15, use_float ? "32-BIT" : "NUMBERS", 1); words(7, 23, "3,000 OUT", 1); }
+  if (st == ST_HELD) { box(4, 4, 74, 29); commas(b, n_latch); strcpy(a, "LATCH "); strcat(a, b); words(7, 7, a, 1); words(7, 15, use_float ? "FLOAT PRINT" : "PRINT", 1); hex8(a, print_held); words(7, 23, a, 1); }
+  if (st == ST_HOME && st_frames > 6) { box(4, 2, 62, 29);
+    if (use_float) { words(7, 5, "FLOAT", 1); commas(b, home_n); strcpy(a, b); strcat(a, "/16 HOME"); words(7, 13, a, 1); hex8(a, now_print()); words(7, 21, a, 1); }
+    else { words(7, 5, exact_home ? "BACK," : "MISSED", 1); words(7, 13, exact_home ? "EXACTLY" : "", 1); hex8(a, now_print()); words(7, 21, a, 1); } }
+  if (!show && st == ST_AIM) { commas(b, (uint32_t)power); strcpy(a, "POWER "); strcat(a, b); words(6, 52, a, 1); }
+  if (books_bad && !use_float) { words(70, 52, "BOOKS!", 1); } }
+
+void setup(void) {
+#ifdef __AVR__
+  pinMode(2, INPUT_PULLUP);
+#endif
+  glass_begin(); rack(); }
+void loop(void) {
+#ifdef __AVR__
+#ifndef NO_PACE
+  static uint32_t last; while ((uint32_t)(millis() - last) < 33) { } last = millis();
+#endif
+#endif
+  hands(); step_show(); draw(); glass_show(); frame_n++;
+#ifndef __AVR__
+  if (st == ST_HELD && st_frames == 1) fprintf(stderr, "HELD frame %lu %s latch %lu print %08lx\n", (unsigned long)frame_n, use_float ? "float" : "whole", (unsigned long)n_latch, (unsigned long)print_held);
+  if (st == ST_HOME && st_frames == 1) fprintf(stderr, "HOME frame %lu %s exact %d home %d/16 print %08lx books_bad %lu\n", (unsigned long)frame_n, use_float ? "float" : "whole", exact_home, home_n, (unsigned long)now_print(), (unsigned long)books_bad);
+#endif
+}

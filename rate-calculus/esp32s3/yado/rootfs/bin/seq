@@ -1,0 +1,6 @@
+# seq [from] to: the whole numbers from..to, one a line
+let a = 1
+let b = num(args[0])
+if len(args) > 1 { a = num(args[0]); b = num(args[1]) }
+let i = a
+while i <= b { echo $i; i = i + 1 }

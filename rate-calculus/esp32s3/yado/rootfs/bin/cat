@@ -1,0 +1,13 @@
+# cat: files to the screen, or into a pipe. With no names, what comes in goes out.
+if len(args) == 0 {
+  let l = input()                                     # one line at a time: what comes in goes out, never all held
+  while ok(l) {
+    echo $l
+    l = input()
+  }
+  exit
+}
+for f in args {
+  let t = read(f)
+  if ok(t) { printn $t } else { echo "cat: $f: $t" }
+}

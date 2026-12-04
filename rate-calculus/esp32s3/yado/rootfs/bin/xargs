@@ -1,0 +1,45 @@
+# xargs [-P n] command...: runs the command once for each line it reads, with the line as its last word.
+# -P n: up to n at once, offered to every board that hears (see man ren). The outputs come back in the order of the lines.
+# With no command, each line is a whole command.
+# -2: each line is run on two boards (of different chips when it can); an answer is shown only if every byte agrees.
+let par = 1
+let two = 0
+let i = 0
+while i < len(args) and find(args[i], "-") == 0 {
+  if args[i] == "-2" { two = 1 }
+  if args[i] == "-P" {
+    i = i + 1
+    par = num(args[i])
+  }
+  i = i + 1
+}
+let cmd = join(slice(args, i), " ")
+let items = lines()
+let ids = []
+let done = 0
+fn put it {
+  let line = "$cmd $it"
+  if cmd == "" { line = it }                           # no command: each line is a whole command (as parallel does)
+  if two { return spread(line, "twice") }
+  return spread(line)
+}
+fn show it r {
+  if ok(r) { printn $r } else { echo "xargs: $cmd $it: $r" }
+}
+for it in items {
+  let id = put(it)
+  while not ok(id) and done < len(ids) {
+    show ${items[done]} (collect(ids[done]))
+    done = done + 1
+    id = put(it)
+  }
+  push $ids $id
+  if len(ids) - done >= par {
+    show ${items[done]} (collect(ids[done]))
+    done = done + 1
+  }
+}
+while done < len(ids) {
+  show ${items[done]} (collect(ids[done]))
+  done = done + 1
+}

@@ -1,0 +1,75 @@
+// MODOSU (戻す, put back): a break on two tables, run back. ESP32-C3 SuperMini + 2.0" ST7789 (320 x 240), whole numbers only.
+// Top table: whole numbers. Every ball is a reading (value, rate). One latch: rate += push(values); value += rate.
+// The push reads values only, so the latch is its own undoing: turn the rates round and the same rule walks the past.
+// Bottom table: the same law in 32-bit float, started from the same rack and the same shot.
+// Shoot, let it run, run it back. The whole-number rack comes back bit for bit after any number of touches.
+// The float rack comes back after a short run, and not after a long one: its rounding is not its own undoing.
+// Hands: stick turns the aim (left/right) and sets the power (up/down). A shoot. B run back now. C hold. Press: rack again.
+// Left alone for 20 seconds it plays its own show: the same shot run back after 1,200 latches, then after 3,000.
+// The rule (modosu_core.h) is the same file as the Uno's: in the show, both boards print the same fingerprint at the same latch.
+// Wiring: SCK 4, MOSI 6, RST 10, DC 5, CS 7, BL 3V3. Stick VRx 0, VRy 1, press 2. Buttons A 3, B 20, C 21 (to ground).
+// Arduino IDE: "ESP32C3 Dev Module", core 3.x, USB CDC On Boot: Enabled. Serial Monitor 115200: the boot checks and real frame times.
+// ---- fixes (uncomment):
+//#define RGB_ORDER
+//#define NO_INVERT
+//#define ROT180
+//#define SAFE_SPI
+//#define FLIP_X
+//#define FLIP_Y
+// Bench builds only (set by the tools): DESK, MOUTH_FIFO, NULL_WIRE, FRAMES=n.
+#define NO_FB
+#include <stdint.h>
+#include <string.h>
+#include <stdio.h>
+#include <stdarg.h>
+
+#ifndef DESK
+#include <Arduino.h>
+#include "esp_cpu.h"
+#include "esp_heap_caps.h"
+#ifdef MOUTH_FIFO
+#include <SPI.h>
+#else
+#include "driver/spi_master.h"
+#include "driver/gpio.h"
+#endif
+#endif
+#pragma GCC optimize("O2")
+#ifndef FRAMES
+#define FRAMES 0
+#endif
+#if !defined(DESK) && !defined(MOUTH_FIFO) && FRAMES == 0
+#define ON_BOARD 1
+#include <esp_task_wdt.h>
+#endif
+#define PIN_SCK 4
+#define PIN_MOSI 6
+#define PIN_RST 10
+#define PIN_DC 5
+#define PIN_CS 7
+#define PIN_JX 0
+#define PIN_JY 1
+#define PIN_JSW 2
+#define PIN_A 3
+#define PIN_B 20
+#define PIN_C 21
+#ifdef SAFE_SPI
+#define WIRE_HZ 20000000
+#else
+#define WIRE_HZ 40000000
+#endif
+#define SW 320
+#define SH 240
+#define TH 16
+#define NTY (SH / TH)
+#define STRIP (SW * TH)
+// ---------------------------------------------------------------- the shapes of things (first, for the IDE's prototypes)
+typedef struct { int16_t x, y; uint16_t c; char s[60]; } Txt;
+#if defined(DESK)
+#define STAGE(...) do {} while (0)
+#elif FRAMES > 0
+#define STAGE(...) Serial0.printf(__VA_ARGS__)
+#else
+#define STAGE(...) Serial.printf(__VA_ARGS__)
+#endif
+

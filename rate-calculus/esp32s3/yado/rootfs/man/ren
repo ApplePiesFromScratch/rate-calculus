@@ -1,0 +1,63 @@
+REN: many boards, one YADO
+
+Every board runs YADO. The S3 with the screen is
+the home; the others join it over the radio
+(ESP-NOW, no router), or a wire. A job sent out
+reads and writes the home's files, and its output
+comes back here: a print of every byte is checked
+at both ends.
+
+  nodes                  the boards heard lately
+  on C3 ./primes.k 900   run it on a C3 (or ESP32,
+                         S3, or a board's number)
+  cat list | xargs -P 8 ./job.k
+                         each line a job, 8 at once,
+                         answers in the order given
+  twice ./job.k 5        on two boards (two chips if
+                         one comes soon): the answer
+                         only if every byte agrees
+  xargs -2 -P 8 ./job.k  every line twice
+  cat jobs | xargs -P 8  each line a whole command
+  ./long.k &             with boards about, offered
+  ren                    the books and the rules
+
+How a job finds a board: the home's need for work
+spreads in the beacons, one hop softer each hop.
+A board with room asks for a job when the need it
+hears is over its own threshold for that kind.
+Doing a kind well lowers the threshold; asking and
+getting nothing raises it. The need grows while a
+job waits. Nobody keeps a list of everyone.
+
+The beacons come quick while something near a
+board changes, and slower while all agree.
+
+A board that goes quiet: if its job had written
+nothing, the job is called again elsewhere; the
+output shown already is checked, not shown again.
+If it had written: "lost N" (N: the board), never
+a wrong answer, never a write done twice.
+
+The print proves the air carried the bytes. It
+cannot prove a board computed them right. twice
+can: exact numbers give the same bytes on every
+chip, so a difference names a board: "disagree:
+board 3 and board 1". A write in a job run twice
+is refused ("once"): it would happen twice.
+
+Work goes where its files are: a board that keeps
+a job's files gets it first, and the job waits a
+moment for such a board.
+
+Evidence, not promises: a frame for the home that
+no answer follows makes that way cost more. A way
+answered by silence fades back to "unknown" slowly.
+Each life of the home has its epoch: an old job's
+answer is never taken for a new one.
+
+A job's errors come home, naming your file.
+
+Links are readings: each frame heard lays some,
+a carry forgets them, a failed send cuts them.
+Frames go downhill to the home; frames from the
+home follow the trail the board's frames laid.

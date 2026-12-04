@@ -1,0 +1,70 @@
+// KAGIRI (限り, the limit): how far a rule reaches on this chip. ESP32-C3 SuperMini + 2.0" ST7789 (320 x 240). The math is on the glass.
+// The square root of 2 is not its digits: it is the rule x -> (x + 2/x)/2 run on whole numbers p/q, with the bound that says how many
+// digits are sure. On p/q the rule squares 1 + root 2 in its own ring, so p*p - 2*q*q = 1 is the rule's own invariant: it proves every
+// digit, and it turns p' = p*p + 2*q*q into 2*p*p - 1 (two multiplies a step, not three). Nineteen steps reach 400,005 sure digits,
+// as far as this chip's memory goes: Karatsuba where its scratch fits, schoolbook at the last step, which needs none.
+// The digits stream out nine at a time (r = r*10^9; d = r/q; r = r - d*q), and at the end r0*10^N = q*D + R is checked modulo three primes.
+// Then e by its own rule, 2 + 1/2! + 1/3! + ..., which in its own base is (2; 1, 1, 1, ...): its digits are only a change of base. 50,000 of them.
+// A float and a double sit beside each, with how far they are right.
+// Hands: A next part, B plant a fault (the division's correction is skipped: the check must turn coral), C hold, press: start again.
+// Wiring: SCK 4, MOSI 6, RST 10, DC 5, CS 7, BL 3V3. Stick press 2. Buttons A 3, B 20, C 21 (to ground).
+// Arduino IDE: "ESP32C3 Dev Module", core 3.x, USB CDC On Boot: Enabled. Serial Monitor 115200: the checks, and real times per part.
+// ---- fixes (uncomment):
+//#define RGB_ORDER
+//#define NO_INVERT
+//#define ROT180
+//#define SAFE_SPI
+// Bench builds only (set by the tools): DESK, MOUTH_FIFO, NULL_WIRE, FRAMES=n, KAGIRI_PLANT.
+#define NO_FB
+#include <stdint.h>
+#include <string.h>
+#include <stdio.h>
+#include <stdarg.h>
+
+#ifndef DESK
+#include <Arduino.h>
+#include "esp_cpu.h"
+#include "esp_heap_caps.h"
+#ifdef MOUTH_FIFO
+#include <SPI.h>
+#else
+#include "driver/spi_master.h"
+#include "driver/gpio.h"
+#endif
+#endif
+#pragma GCC optimize("O2")
+#ifndef FRAMES
+#define FRAMES 0
+#endif
+#if !defined(DESK) && !defined(MOUTH_FIFO) && FRAMES == 0
+#define ON_BOARD 1
+#endif
+#define PIN_SCK 4
+#define PIN_MOSI 6
+#define PIN_RST 10
+#define PIN_DC 5
+#define PIN_CS 7
+#define PIN_JSW 2
+#define PIN_A 3
+#define PIN_B 20
+#define PIN_C 21
+#ifdef SAFE_SPI
+#define WIRE_HZ 20000000
+#else
+#define WIRE_HZ 40000000
+#endif
+#define SW 320
+#define SH 240
+#define TH 16
+#define NTY (SH / TH)
+#define STRIP (SW * TH)
+// ---------------------------------------------------------------- the shapes of things (first, for the IDE's prototypes)
+typedef struct { int16_t x, y; uint16_t c; char s[60]; } Txt;
+#if defined(DESK)
+#define STAGE(...) do {} while (0)
+#elif FRAMES > 0
+#define STAGE(...) Serial0.printf(__VA_ARGS__)
+#else
+#define STAGE(...) Serial.printf(__VA_ARGS__)
+#endif
+

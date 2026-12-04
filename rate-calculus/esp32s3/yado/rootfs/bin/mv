@@ -1,0 +1,4 @@
+# mv from to: move or rename a file or a folder
+if len(args) != 2 { echo "mv: from to"; exit }
+let r = mv(args[0], args[1])
+if not ok(r) { echo "mv: $r" }
